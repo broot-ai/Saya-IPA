@@ -18,8 +18,15 @@ enum DemoRouter {
         let tg = UserDefaults.standard.integer(forKey: "devLogin")
         guard tg > 0 else { return }
         struct R: Decodable { let token: String; let user: Me }
-        if let r: R = try? await API.call("/auth/dev", method: "POST", body: ["tg_id": tg]) {
-            AppModel.shared.signedIn(token: r.token, me: r.user)
+        for attempt in 0..<3 {
+            do {
+                let r: R = try await API.call("/auth/dev", method: "POST", body: ["tg_id": tg])
+                AppModel.shared.signedIn(token: r.token, me: r.user)
+                return
+            } catch {
+                if attempt == 2 { Toast.error("Вход для демо: \(error.localizedDescription) [\(API.server)]") }
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
     }
 

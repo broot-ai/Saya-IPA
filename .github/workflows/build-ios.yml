@@ -78,7 +78,7 @@ jobs:
       - name: Скриншоты всех экранов
         if: github.event_name == 'push' || inputs.shots
         run: |
-          node --no-warnings backend/dev/server.mjs --seed --port 8787 > server.log 2>&1 &
+          SAYA_LOG=1 node --no-warnings backend/dev/server.mjs --seed --port 8787 > server.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:8787/health >/dev/null && break; sleep 1; done
           cat server.log
           UDID=$(xcrun simctl list devices available -j | python3 -c "
@@ -90,7 +90,12 @@ jobs:
           echo "Симулятор $UDID"
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-          xcrun simctl install "$UDID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Saya.app"
+          SIMAPP="$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Saya.app"
+          # только для тестовой сборки симулятора: разрешаем http к локальному серверу
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$SIMAPP/Info.plist" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true" "$SIMAPP/Info.plist"
+          codesign --force --sign - "$SIMAPP" || true
+          curl -s -X POST http://localhost:8787/auth/dev -H 'content-type: application/json' -d '{"tg_id":6254951831}' | head -c 200; echo
+          xcrun simctl install "$UDID" "$SIMAPP"
           BID=ai.broot.saya
           mkdir -p shots
           shot() {
