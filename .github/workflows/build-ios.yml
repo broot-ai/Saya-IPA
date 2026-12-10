@@ -1,0 +1,179 @@
+# Сборка iOS-приложения Saya в облаке (Mac не нужен) + скриншоты всех экранов.
+# Запускается при каждом изменении в main или вручную (Actions → «Сборка Saya» → Run workflow).
+# Результат: Saya.ipa (без подписи) — в Releases → latest и в Artifacts. Ставится через Sideloadly.
+# Скриншоты — ветка screenshots. Ошибки сборки — ветка build-log (errors.txt).
+name: Сборка Saya
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['backend/**', 'README.md', 'docs/**']
+  workflow_dispatch:
+    inputs:
+      shots:
+        description: "Снимать скриншоты"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ios-build
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode 26+
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_(2[6-9]|[3-9][0-9])' | grep -vi beta | sort -V | tail -1 || true)
+          [ -z "$XC" ] && XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_(2[6-9]|[3-9][0-9])' | sort -V | tail -1 || true)
+          [ -z "$XC" ] && XC=/Applications/Xcode.app
+          echo "Использую $XC"; sudo xcode-select -s "$XC"; xcodebuild -version
+          xcodebuild -showsdks | grep -q iphoneos || xcodebuild -downloadPlatform iOS
+
+      - name: XcodeGen
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Сборка для симулятора (проверка компиляции)
+        run: |
+          xcodebuild -project Saya.xcodeproj -scheme Saya -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || {
+              echo "======== ОШИБКИ ========"; grep -E "error:" build.log | sort -u | head -80; tail -40 build.log; exit 1; }
+
+      - name: Сборка IPA (Release, без подписи)
+        run: |
+          xcodebuild -project Saya.xcodeproj -scheme Saya -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dev" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > build.log 2>&1 || {
+              echo "======== ОШИБКИ ========"; grep -E "error:" build.log | sort -u | head -80; tail -40 build.log; exit 1; }
+          APP="$RUNNER_TEMP/dev/Build/Products/Release-iphoneos/Saya.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" && cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/Saya.ipa" Payload
+          ls -la "$GITHUB_WORKSPACE/Saya.ipa"
+
+      - uses: actions/upload-artifact@v4
+        with: { name: Saya-ipa, path: Saya.ipa, retention-days: 30 }
+
+      - name: Выложить IPA в Releases → latest
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete latest -y --cleanup-tag 2>/dev/null || true
+          gh release create latest Saya.ipa --title "Saya — сборка ${{ github.run_number }}" \
+            --notes "Сборка ${{ github.run_number }} из коммита ${{ github.sha }}. Установка: Sideloadly (см. README)." --latest
+
+      - uses: actions/setup-node@v4
+        if: github.event_name == 'push' || inputs.shots
+        with: { node-version: 22 }
+
+      - name: Скриншоты всех экранов
+        if: github.event_name == 'push' || inputs.shots
+        run: |
+          node --no-warnings backend/dev/server.mjs --seed --port 8787 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:8787/health >/dev/null && break; sleep 1; done
+          cat server.log
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]
+          c=c or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          print(c[-1]['udid'])")
+          echo "Симулятор $UDID"
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Saya.app"
+          BID=ai.broot.saya
+          mkdir -p shots
+          shot() {
+            name=$1; screen=$2; wait=${3:-8}; login=${4:-6254951831}
+            xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
+            xcrun simctl launch "$UDID" $BID -server http://localhost:8787 -devLogin "$login" -screen "$screen" -AppleLanguages "(ru)" -AppleLocale ru_RU >/dev/null
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
+          }
+          xcrun simctl ui "$UDID" appearance dark
+          shot 00-warmup chats 25
+          shot 01-chats chats
+          shot 02-chat-amina "chat:Амина" 10
+          shot 03-chat-group "chat:Команда" 10
+          shot 04-channel "chat:Saya Новости" 10
+          shot 05-channel-sunsets "chat:Закаты" 10
+          shot 06-message-menu "menu:Команда" 11
+          shot 07-stories-viewer "stories:Амина" 9
+          shot 08-my-story "mystory" 9
+          shot 09-story-compose compose
+          shot 10-user-profile "user:Амина" 9
+          shot 11-group-info "info:Команда" 10
+          shot 12-channel-info "info:Saya Новости" 10
+          shot 13-new-message new
+          shot 14-contacts contacts
+          shot 15-channels channels 9
+          shot 16-search "search:sa" 9
+          shot 17-settings settings
+          shot 18-edit-profile edit
+          shot 19-username username
+          shot 20-collectibles collectibles
+          shot 21-collectible "collectible:moon" 9
+          shot 22-coins coins
+          shot 23-privacy privacy
+          shot 24-appearance appearance
+          shot 25-sessions sessions
+          shot 26-qr qr
+          shot 27-invite invite
+          shot 28-saved "chat:Избранное" 9
+          shot 29-join "join:Команда" 9
+          shot 30-admin admin
+          shot 31-members "members:Команда" 10
+          shot 32-login login 9
+          xcrun simctl ui "$UDID" appearance light
+          shot 40-light-chats chats
+          shot 41-light-chat "chat:Амина" 10
+          shot 42-light-channel "chat:Закаты" 10
+          shot 43-light-profile "user:Амина" 9
+          shot 44-light-settings settings
+          shot 45-light-login login 9
+          rm -f shots/00-warmup.png
+          for f in shots/*.png; do sips -Z 1100 "$f" >/dev/null; done
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i saya > shots/crashes.txt || echo "падений нет" > shots/crashes.txt
+          for c in $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i saya | head -3); do head -c 30000 ~/Library/Logs/DiagnosticReports/$c > "shots/crash-$c.txt"; done
+          ls shots | wc -l
+
+      - name: Скриншоты → ветка screenshots
+        if: always() && (github.event_name == 'push' || inputs.shots)
+        run: |
+          [ -d shots ] || exit 0
+          cp server.log shots/ 2>/dev/null || true
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          cp -R shots "$RUNNER_TEMP/shots"
+          git checkout -q --orphan screenshots
+          git rm -rfq --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R "$RUNNER_TEMP/shots" ./shots
+          { echo "# Скриншоты Saya"; echo; echo "Сборка ${{ github.run_number }}, коммит ${{ github.sha }}. Сняты автоматически на симуляторе iPhone с демо-данными."; echo; for f in shots/*.png; do echo "### $(basename $f .png)"; echo "<img src=\"$f\" width=\"300\">"; echo; done; } > README.md
+          git add -f shots README.md
+          git commit -qm "Скриншоты ${{ github.sha }}"
+          git push -qf origin screenshots
+
+      - name: Ошибки сборки → ветка build-log
+        if: failure()
+        run: |
+          [ -f build.log ] || echo "build.log нет — ошибка до компиляции" > build.log
+          grep -E "error:" build.log | sort -u | head -150 > errors.txt || true
+          echo "-----" >> errors.txt; tail -60 build.log >> errors.txt
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          cp errors.txt "$RUNNER_TEMP/errors.txt"
+          git checkout -q --orphan build-log
+          git rm -rfq --cached . >/dev/null 2>&1 || true
+          cp "$RUNNER_TEMP/errors.txt" errors.txt
+          git add -f errors.txt
+          git commit -qm "Ошибки сборки ${{ github.sha }}"
+          git push -qf origin build-log

@@ -1,0 +1,25 @@
+# Сервер Saya. Деплой делает GitHub Actions (.github/workflows/deploy-backend.yml):
+# сам создаёт базу D1 «saya» и подставляет её ID. Вручную: npx wrangler deploy
+name = "saya"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "saya"
+database_id = "REPLACE_WITH_D1_ID"
+
+# Фото хранятся прямо в D1 (до ~1,8 МБ на фото). Если создать бакет R2 «saya-media»
+# и раскомментировать строки ниже — фото пойдут в R2 без ограничения размера.
+# [[r2_buckets]]
+# binding = "MEDIA"
+# bucket_name = "saya-media"
+
+[triggers]
+crons = ["23 * * * *"]
+
+[vars]
+OWNER_TG_ID = "6254951831"
+DEV_LOGIN = "0"
+# Секреты (задаются в GitHub → Settings → Secrets, workflow передаёт их сам):
+# TG_BOT_TOKEN, TG_WEBHOOK_SECRET, SETUP_KEY
