@@ -97,6 +97,7 @@ struct SplashView: View {
 struct MainTabs: View {
     @Environment(AppModel.self) private var model
     @State private var chats = ChatsStore.shared
+    @State private var stories = StoriesStore.shared
 
     var body: some View {
         @Bindable var m = model
@@ -126,6 +127,8 @@ struct MainTabs: View {
             JoinPreviewSheet(code: j.code)
                 .presentationDetents([.medium])
         }
+        .fullScreenCover(item: $stories.viewer) { StoryViewer(start: $0) }
+        .fullScreenCover(isPresented: $stories.composer) { StoryComposer() }
         .sheet(isPresented: $m.qr) { NavigationStack { MyQRView() } }
         .sheet(isPresented: $m.invite) { InviteFriendsSheet().presentationDetents([.medium, .large]) }
         .task {

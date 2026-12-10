@@ -173,7 +173,7 @@ struct MessageBubble: View {
     // текст + время справа внизу, как в Telegram
     private var textBlock: some View {
         ZStack(alignment: .bottomTrailing) {
-            (Text(LinkText.attributed(message.plain, out: out)) + Text(metaSpacer).font(.caption2).foregroundStyle(.clear))
+            (Text(LinkText.attributed(message.plain, out: out)) + Text(metaSpacer).font(.caption2).foregroundStyle(Color.clear))
                 .font(.system(size: textSize))
                 .foregroundStyle(fg)
                 .tint(out ? .white : Color.sayaAccent)

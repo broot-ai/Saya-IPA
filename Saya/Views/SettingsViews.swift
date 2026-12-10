@@ -68,7 +68,6 @@ struct SettingsView: View {
             .sayaDestinations()
             .refreshable { await app.loadMe() }
             .task { await app.loadMe() }
-            .fullScreenCover(isPresented: $stories.composer) { StoryComposer() }
             .confirmationDialog("Выйти из Saya?", isPresented: $confirmLogout, titleVisibility: .visible) {
                 Button("Выйти", role: .destructive) { Task { await app.signOut() } }
             } message: { Text("Чаты сохранятся на сервере — войдите снова через Telegram.") }

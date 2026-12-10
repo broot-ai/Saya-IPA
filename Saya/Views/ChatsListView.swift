@@ -71,12 +71,13 @@ struct ChatsListView: View {
                 } else if !store.loaded {
                     ProgressView()
                 } else if list.isEmpty && query.isEmpty {
-                    EmptyState(icon: filter == .all ? "bubble.left.and.bubble.right.fill" : "tray",
-                               title: filter == .all ? "Здесь будут ваши чаты" : "Пусто",
-                               text: filter == .all ? "Напишите другу, создайте группу или канал." : "В этой папке пока нет чатов.",
-                               action: filter == .all ? "Новое сообщение" : nil,
-                               onAction: filter == .all ? { model.newMessage = true } : nil)
-                        .padding(.top, 220)
+                    if filter == .all {
+                        EmptyState(icon: "bubble.left.and.bubble.right.fill", title: "Здесь будут ваши чаты",
+                                   text: "Напишите другу, создайте группу или канал.", action: "Новое сообщение") { model.newMessage = true }
+                            .padding(.top, 220)
+                    } else {
+                        EmptyState(icon: "tray", title: "Пусто", text: "В этой папке пока нет чатов.").padding(.top, 220)
+                    }
                 }
             }
             .navigationTitle(showArchive ? "Архив" : "Чаты")
@@ -91,8 +92,6 @@ struct ChatsListView: View {
                 if !store.loaded { await store.load() }
                 await stories.load()
             }
-            .fullScreenCover(item: $stories.viewer) { StoryViewer(start: $0) }
-            .fullScreenCover(isPresented: $stories.composer) { StoryComposer() }
         }
     }
 

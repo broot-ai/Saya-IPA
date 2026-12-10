@@ -53,7 +53,6 @@ struct UserProfileView: View {
         }
         .task { await load() }
         .fullScreenCover(item: Binding(get: { viewer.map(ViewerURL.init) }, set: { viewer = $0?.url })) { PhotoViewer(url: $0.url) }
-        .fullScreenCover(item: $stories.viewer) { StoryViewer(start: $0) }
         .sheet(item: Binding(get: { collectible.map(JoinCode.init) }, set: { collectible = $0?.code })) { c in
             CollectibleSheet(username: c.code).presentationDetents([.medium, .large])
         }
