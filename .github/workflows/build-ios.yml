@@ -99,14 +99,15 @@ jobs:
           BID=ai.broot.saya
           mkdir -p shots
           shot() {
-            name=$1; screen=$2; wait=${3:-8}; login=${4:-6254951831}
+            name=$1; screen=$2; wait=$(( ${3:-8} * ${SLOW:-5} / 2 )); login=${4:-6254951831}
             xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
             xcrun simctl launch "$UDID" $BID -server http://localhost:8787 -devLogin "$login" -screen "$screen" -AppleLanguages "(ru)" -AppleLocale ru_RU >/dev/null
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
           }
+          if [ "$(uname -m)" = "arm64" ]; then SLOW=2; fi
           xcrun simctl ui "$UDID" appearance dark
-          shot 00-warmup chats 25
+          shot 00-warmup chats 30
           shot 01-chats chats
           shot 02-chat-amina "chat:Амина" 10
           shot 03-chat-group "chat:Команда" 10
