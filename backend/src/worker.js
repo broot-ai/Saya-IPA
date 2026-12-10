@@ -451,7 +451,9 @@ async function handle(req, env, ctx) {
   if (p === '/auth/dev' && M === 'POST') {
     if (env.DEV_LOGIN !== '1') fail(403, 'Вход для разработки выключен');
     const b = await body();
-    const u = await userByTg(db, int(b.tg_id), b.name || 'Тест');
+    const tgId = int(b.tg_id) || int(q('tg_id'));
+    if (!tgId) fail(400, 'Нет tg_id');
+    const u = await userByTg(db, tgId, b.name || 'Тест');
     const token = await newSession(db, u.id, 'dev');
     return json({ token, user: await meCard(db, env, await one(db, 'SELECT * FROM users WHERE id=?', u.id)) });
   }

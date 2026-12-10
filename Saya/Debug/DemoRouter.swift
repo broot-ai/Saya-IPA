@@ -20,7 +20,7 @@ enum DemoRouter {
         struct R: Decodable { let token: String; let user: Me }
         for attempt in 0..<3 {
             do {
-                let r: R = try await API.call("/auth/dev", method: "POST", body: ["tg_id": tg])
+                let r: R = try await API.call("/auth/dev?tg_id=\(tg)", method: "POST", body: ["tg_id": tg])
                 AppModel.shared.signedIn(token: r.token, me: r.user)
                 return
             } catch {

@@ -75,6 +75,6 @@ if (isMain) {
     } catch (e) {
       res.writeHead(500); res.end(String(e));
     }
-    if (process.env.SAYA_LOG) console.log(req.method, req.url);
+    if (process.env.SAYA_LOG) console.log(req.method, req.url, req.method === 'POST' && buf.length < 300 ? buf.toString() : '', req.headers['content-type'] || '');
   }).listen(port, () => console.log(`Saya dev server: http://127.0.0.1:${port}`));
 }
