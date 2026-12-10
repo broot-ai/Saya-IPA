@@ -13,9 +13,25 @@ enum API {
         return base.hasSuffix("/") ? String(base.dropLast()) : base
     }
 
+    /// Токен держим в памяти; на диске — в Связке ключей, а если она недоступна (тестовая подпись) — в настройках приложения
+    nonisolated(unsafe) private static var memToken: String? = nil
     static var token: String? {
-        get { Keychain.get("saya.token") }
-        set { if let v = newValue { Keychain.set(v, for: "saya.token") } else { Keychain.delete("saya.token") } }
+        get {
+            if let t = memToken { return t }
+            let t = Keychain.get("saya.token") ?? UserDefaults.standard.string(forKey: "saya.token.fallback")
+            memToken = t
+            return t
+        }
+        set {
+            memToken = newValue
+            if let v = newValue {
+                if Keychain.set(v, for: "saya.token") { UserDefaults.standard.removeObject(forKey: "saya.token.fallback") }
+                else { UserDefaults.standard.set(v, forKey: "saya.token.fallback") }
+            } else {
+                Keychain.delete("saya.token")
+                UserDefaults.standard.removeObject(forKey: "saya.token.fallback")
+            }
+        }
     }
 
     static let decoder: JSONDecoder = {
@@ -116,12 +132,13 @@ extension UIImage {
 // MARK: - Связка ключей
 
 enum Keychain {
-    static func set(_ value: String, for key: String) {
+    @discardableResult
+    static func set(_ value: String, for key: String) -> Bool {
         let data = Data(value.utf8)
         delete(key)
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key,
                                 kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        SecItemAdd(q as CFDictionary, nil)
+        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
     static func get(_ key: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key,
