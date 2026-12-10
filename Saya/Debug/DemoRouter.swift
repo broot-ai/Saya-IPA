@@ -15,7 +15,8 @@ enum DemoRouter {
     static func prepare() async {
         guard let s = screen else { return }
         if s == "login" { AppModel.shared.signOutLocal(); return }
-        let tg = UserDefaults.standard.integer(forKey: "devLogin")
+        let args = ProcessInfo.processInfo.arguments
+        let tg = args.firstIndex(of: "-devLogin").flatMap { $0 + 1 < args.count ? Int(args[$0 + 1]) : nil } ?? 0
         guard tg > 0 else { return }
         struct R: Decodable { let token: String; let user: Me }
         for attempt in 0..<3 {
