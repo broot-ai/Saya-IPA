@@ -106,7 +106,7 @@ struct PhotoViewer: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(max(0, 1 - abs(drag.height) / 400)).ignoresSafeArea()
+            Color.black.opacity(Double(max(CGFloat(0), 1 - abs(drag.height) / CGFloat(400)))).ignoresSafeArea()
             RemoteImage(url: url, contentMode: .fit) { ProgressView().tint(.white) }
                 .scaleEffect(scale)
                 .offset(x: offset.width + drag.width, y: offset.height + drag.height)
