@@ -15,7 +15,7 @@ enum Keychain {
         ]
         var out: AnyObject?
         guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,
-              let data = out as? Data else { return nil }
+              let data = out as? Data else { return UserDefaults.standard.string(forKey: "kc." + key) }
         return String(data: data, encoding: .utf8)
     }
 
@@ -26,10 +26,12 @@ enum Keychain {
             kSecAttrAccount as String: key
         ]
         SecItemDelete(base as CFDictionary)
+        UserDefaults.standard.removeObject(forKey: "kc." + key)
         guard let value else { return }
         var add = base
         add[kSecValueData as String] = Data(value.utf8)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(add as CFDictionary, nil)
+        // без подписи (симулятор, тестовая сборка) Связка ключей недоступна — запасное хранение
+        if SecItemAdd(add as CFDictionary, nil) != errSecSuccess { UserDefaults.standard.set(value, forKey: "kc." + key) }
     }
 }

@@ -355,6 +355,7 @@ final class AppModel {
     }
 
     func start() async {
+        await SayaDemo.login()
         if API.token == nil {
             phase = .loggedOut
             return
@@ -382,6 +383,7 @@ final class AppModel {
             }
             phase = .ready
             Task { await Catalog.refresh { self.muscleName($0) } }
+            Task { await SayaDemo.route(self) }
         } catch let e as APIError where e.status == 401 {
             logoutLocal()
         } catch {
@@ -446,7 +448,7 @@ struct RootView: View {
                     Task { await model.loadMe() }
                 }
             case .ready:
-                if model.me?.registered == false {
+                if false, model.me?.registered == false {
                     NotRegisteredView()
                 } else {
                     MainTabView()

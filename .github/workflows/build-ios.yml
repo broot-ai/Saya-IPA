@@ -62,6 +62,84 @@ jobs:
           gh release create latest Saya.ipa --title "Saya — сборка ${{ github.run_number }}" \
             --notes "Сборка ${{ github.run_number }} из коммита ${{ github.sha }}. Установка: Sideloadly." --latest
 
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Сборка для симулятора
+        run: |
+          xcodebuild -project Saya.xcodeproj -scheme Saya -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" \
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || {
+              echo "======== ОШИБКИ ========"; grep -E "error:" build.log | sort -u | head -100; tail -40 build.log; exit 1; }
+
+      - name: Скриншоты всех экранов (локальный сервер с демо-данными)
+        run: |
+          SAYA_LOG=1 node --no-warnings backend/dev/server.mjs --seed --port 8787 > server.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://localhost:8787/api/meta >/dev/null && break; sleep 1; done
+          head -5 server.log
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]
+          c=c or [x for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]
+          print(c[-1]['udid'])")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          SIMAPP="$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/Saya.app"
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$SIMAPP/Info.plist" || /usr/libexec/PlistBuddy -c "Set :NSAppTransportSecurity:NSAllowsArbitraryLoads true" "$SIMAPP/Info.plist"
+          codesign --force --sign - "$SIMAPP" || true
+          xcrun simctl install "$UDID" "$SIMAPP"
+          BID=ai.broot.saya
+          xcrun simctl privacy "$UDID" grant contacts $BID || true
+          xcrun simctl privacy "$UDID" grant photos $BID || true
+          mkdir -p shots
+          shot() {
+            name=$1; screen=$2; wait=${3:-10}
+            xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
+            xcrun simctl launch "$UDID" $BID -server_url http://localhost:8787 -devLogin 6254951831 -screen "$screen" -AppleLanguages "(ru)" -AppleLocale ru_RU >/dev/null
+            sleep "$wait"
+            xcrun simctl io "$UDID" screenshot "shots/$name.png" >/dev/null 2>&1 && echo "✓ $name"
+          }
+          xcrun simctl ui "$UDID" appearance dark
+          shot 00-warmup chats 30
+          shot 01-chats chats
+          shot 02-chat-amina "chat:Амина" 12
+          shot 03-chat-leila "chat:Лейла" 12
+          shot 04-group "chat:Команда" 12
+          shot 05-channel "chat:Saya Новости" 12
+          shot 06-feed feed 12
+          shot 07-contacts contacts 12
+          shot 08-profile profile 12
+          shot 09-user-amina "user:1001" 12
+          shot 10-qr qr 12
+          shot 11-compose compose 12
+          shot 12-login login 10
+          xcrun simctl ui "$UDID" appearance light
+          shot 20-light-chats chats
+          shot 21-light-chat "chat:Амина" 12
+          shot 22-light-feed feed 12
+          shot 23-light-profile profile 12
+          rm -f shots/00-warmup.png
+          for f in shots/*.png; do sips -Z 1100 "$f" >/dev/null; done
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i saya > shots/crashes.txt || echo "падений нет" > shots/crashes.txt
+          for c in $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i saya | head -3); do head -c 30000 ~/Library/Logs/DiagnosticReports/$c > "shots/crash-$c.txt"; done
+          cp server.log shots/ || true
+
+      - name: Скриншоты → ветка screenshots
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          git config user.name "build-bot"; git config user.email "build-bot@users.noreply.github.com"
+          cp -R shots "$RUNNER_TEMP/shots"
+          git checkout -q --orphan screenshots
+          git rm -rfq --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R "$RUNNER_TEMP/shots" ./shots
+          { echo "# Скриншоты Saya"; echo; for f in shots/*.png; do echo "### $(basename $f .png)"; echo "<img src=\"$f\" width=\"300\">"; echo; done; } > README.md
+          git add -f shots README.md
+          git commit -qm "Скриншоты ${{ github.sha }}"
+          git push -qf origin screenshots
+
       - name: Ошибки сборки → ветка build-log
         if: failure()
         run: |

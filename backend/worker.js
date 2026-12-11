@@ -258,6 +258,8 @@ async function upsertTgUser(env, u) {
     .bind(u.id, free ? tgU : null, [u.first_name, u.last_name].filter(Boolean).join(' ') || null, u.photo_url || null, t).run();
   if (free) await env.DB.prepare('INSERT OR IGNORE INTO ox_usernames (lc, user_id, uname, main, active, pos, created_at) VALUES (?, ?, ?, 1, 1, 0, ?)')
     .bind(tgU.toLowerCase(), u.id, tgU, t).run();
+  // в Saya нет анкеты (роль, город, цель) — пользователь сразу «зарегистрирован»
+  await env.DB.prepare('UPDATE users SET registered=1, name=COALESCE(name, first_name) WHERE id=? AND registered=0').bind(u.id).run();
 }
 
 // ===================== ИМЕНА ПОЛЬЗОВАТЕЛЕЙ (как в Telegram) =====================
@@ -1365,7 +1367,7 @@ async function api(req, env, ctx, url) {
       }
       const name = String(b.name || '').trim().slice(0, 60) || 'Пользователь';
       await env.DB.batch([
-        env.DB.prepare('INSERT INTO users (id, first_name, name, created_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(id, name, name, now(), now()),
+        env.DB.prepare('INSERT INTO users (id, first_name, name, created_at, last_seen, registered) VALUES (?, ?, ?, ?, ?, 1)').bind(id, name, name, now(), now()),
         env.DB.prepare('INSERT INTO apple_ids (sub, user_id, created_at) VALUES (?, ?, ?)').bind(String(p.sub), id, now())
       ]);
       link = { user_id: id };
@@ -1405,7 +1407,7 @@ async function api(req, env, ctx, url) {
       }
       const name = String(b.name || '').trim().slice(0, 60) || 'Пользователь';
       await env.DB.batch([
-        env.DB.prepare('INSERT INTO users (id, first_name, name, created_at, last_seen) VALUES (?, ?, ?, ?, ?)').bind(id, name, name, now(), now()),
+        env.DB.prepare('INSERT INTO users (id, first_name, name, created_at, last_seen, registered) VALUES (?, ?, ?, ?, ?, 1)').bind(id, name, name, now(), now()),
         env.DB.prepare('INSERT INTO user_phones (phone, user_id, verified_at) VALUES (?, ?, ?)').bind(row.phone, id, now())
       ]);
       link = { user_id: id };
