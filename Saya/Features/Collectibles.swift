@@ -118,7 +118,7 @@ struct CollectibleSheet: View {
             if !info.mine {
                 Button { offering = true } label: {
                     Text(info.my_offer == nil ? "Предложить цену" : "Изменить предложение")
-                        .font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 38)
                 }
                 .buttonStyle(.glassProminent).tint(.lime).foregroundStyle(Color.onLime)
                 .padding(.horizontal, 20)
@@ -220,7 +220,7 @@ struct CollectibleOfferSheet: View {
                         Text(amount > 0 ? "Предложить" : "Введите цену")
                         if amount > 0 { OxCoin(size: 18); Text(Coins.fmt(amount)).monospacedDigit() }
                     }
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 52)
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 38)
                 }
                 .buttonStyle(.glassProminent).tint(.lime).foregroundStyle(Color.onLime)
                 .disabled(amount < 10 || !enough || sending)

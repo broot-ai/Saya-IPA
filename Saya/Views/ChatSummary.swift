@@ -174,7 +174,7 @@ struct ChatSummarySheet: View {
                 if let d = data, let id = d.id, !d.isEmpty {
                     ShareURLButton(kind: "summary", id: id, message: "Краткое содержание чата «\(title)»") {
                         Label("Поделиться сводкой", systemImage: "square.and.arrow.up")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                            .font(.headline).frame(maxWidth: .infinity, minHeight: 38)
                     }
                     .buttonStyle(.glassProminent)
                     .tint(.lime)
@@ -597,7 +597,7 @@ struct SummaryCalendarSheet: View {
                 onPick(r)
             } label: {
                 Text(selected.map { "Сводка: " + $0.label } ?? "Выберите день")
-                    .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                    .font(.headline).frame(maxWidth: .infinity, minHeight: 38)
             }
             .buttonStyle(.glassProminent)
             .tint(.lime)

@@ -174,7 +174,7 @@ struct OfficialSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button { dismiss() } label: {
-                Text("Понятно").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                Text("Понятно").font(.headline).frame(maxWidth: .infinity, minHeight: 38)
             }
             .buttonStyle(.glassProminent)
             .tint(Color.lime)

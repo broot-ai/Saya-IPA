@@ -121,7 +121,7 @@ struct ContactsSyncView: View {
             } label: {
                 Label(phase == .denied ? "Открыть настройки" : "Продолжить", systemImage: "person.crop.circle.badge.plus")
                     .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .frame(maxWidth: .infinity, minHeight: 38)
                     .contentShape(.capsule)
             }
             .buttonStyle(.glassProminent)
@@ -313,7 +313,7 @@ struct EmptyChatsView: View {
             Button(action: onNew) {
                 Text("Новое сообщение")
                     .font(.headline)
-                    .frame(maxWidth: 300, minHeight: 54)
+                    .frame(maxWidth: 300, minHeight: 38)
                     .contentShape(.capsule)
             }
             .buttonStyle(.glassProminent)

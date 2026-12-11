@@ -626,7 +626,7 @@ struct ChannelIntroView: View {
                 .padding(.horizontal, 32)
             Spacer()
             Button { go = true } label: {
-                Text("Создать канал").font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                Text("Создать канал").font(.headline).frame(maxWidth: .infinity, minHeight: 38)
             }
             .buttonStyle(.glassProminent)
             .padding(.horizontal, 20)

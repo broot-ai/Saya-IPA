@@ -475,6 +475,7 @@ struct MainTabView: View {
     @Environment(AppModel.self) private var model
     @State private var chats = ChatsStore()
     @State private var showCard = false
+    @State private var editProfile = false
     @State private var engine = WorkoutEngine.shared
     @State private var focusHideFeed = OxFocus.hideFeed
     @State private var hold: TabHold.Press?
@@ -489,28 +490,25 @@ struct MainTabView: View {
         focusHideFeed ? [.chats, .contacts, .profile] : [.feed, .chats, .contacts, .profile]
     }
 
+    /// у каждой вкладки свои действия по удержанию — без повторов
     private func holdActions(_ t: AppTab) -> [TabHoldAction] {
         switch t {
         case .feed:
             return [
                 .init(title: "Новая публикация", icon: "square.and.pencil") { model.handle(route: "compose") },
-                .init(title: "Мой профиль в ленте", icon: "person.crop.circle") { if let id = model.me?.id { model.profileBox = AppModel.IdBox(id: id) } },
-                .init(title: "Моя визитка и QR", icon: "qrcode") { showCard = true },
+                .init(title: "Мои публикации", icon: "person.crop.circle") { if let id = model.me?.id { model.profileBox = AppModel.IdBox(id: id) } },
             ]
         case .contacts:
             return [
                 .init(title: "Моя визитка и QR", icon: "qrcode") { showCard = true },
-                .init(title: "Сканировать QR-код", icon: "qrcode.viewfinder") { scanning = true },
             ]
         case .profile:
             return [
-                .init(title: "Моя визитка и QR", icon: "qrcode") { showCard = true },
-                .init(title: "Мой профиль в ленте", icon: "person.crop.circle") { if let id = model.me?.id { model.profileBox = AppModel.IdBox(id: id) } },
+                .init(title: "Изменить профиль", icon: "person.crop.circle.badge.pencil") { editProfile = true },
             ]
         default:
             return [
                 .init(title: "Прочитать все", icon: "checkmark.message.fill") { Task { await chats.readAll() } },
-                .init(title: "Моя визитка и QR", icon: "qrcode") { showCard = true },
                 .init(title: "Сканировать QR-код", icon: "qrcode.viewfinder") { scanning = true },
             ]
         }
@@ -588,6 +586,7 @@ struct MainTabView: View {
             if model.sheet == nil { model.sheet = .whatsNew }
         }
         .fullScreenCover(isPresented: $scanning) { QRScanScreen { scanned($0) } }
+        .sheet(isPresented: $editProfile) { NavigationStack { EditMyProfileView() } }
         .onChange(of: model.openScanner, initial: true) {
             if model.openScanner { model.openScanner = false; scanning = true }
         }

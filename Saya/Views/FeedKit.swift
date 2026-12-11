@@ -141,7 +141,7 @@ struct PostWorkoutSheet: View {
                         if saving { ProgressView().tint(Color.onLime) } else { Image(systemName: "square.and.arrow.down") }
                         Text("Сохранить себе").font(.headline)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: 38)
                 }
                 .buttonStyle(.glassProminent)
                 .tint(Color.lime)

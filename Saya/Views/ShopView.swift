@@ -512,7 +512,7 @@ struct ProductTile: View {
             Image(systemName: icon)
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(Color.limeInk)
-                .frame(width: 44, height: 38)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
