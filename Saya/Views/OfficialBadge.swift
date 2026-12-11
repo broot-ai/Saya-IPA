@@ -64,12 +64,12 @@ struct OxionSeal: View {
         let sway = animated ? sin(t * 3.1) * 3 : 0
         return ZStack {
             RosetteShape()
-                .fill(LinearGradient(colors: [Color(hex: 0xD4FF6A), Color.lime, Color(hex: 0x8FCB1E)],
+                .fill(LinearGradient(colors: [Color(hex: 0x6E9BFF), Color(hex: 0x2F6BFF), Color(hex: 0x1F4FC8)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                 .rotationEffect(.degrees(animated ? t * 6 : 0))
-            Image(systemName: "flame.fill")
-                .font(.system(size: size * 0.52, weight: .bold))
-                .foregroundStyle(Color.onLime)
+            Image(systemName: "checkmark")
+                .font(.system(size: size * 0.46, weight: .heavy))
+                .foregroundStyle(.white)
                 .scaleEffect(x: 1 - flick * 0.6, y: 1 + flick, anchor: .bottom)
                 .rotationEffect(.degrees(sway), anchor: .bottom)
                 .offset(y: size * 0.01)

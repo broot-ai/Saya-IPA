@@ -27,8 +27,6 @@ struct ProfileView: View {
                 NavigationStack { content }
             }
         }
-        .oxionIslandMorph(morph, url: API.media(model.me?.photoUrl), name: model.me?.displayName ?? "",
-                          enabled: model.me != nil && query.isEmpty)
     }
 
     /// на этом iPhone есть островок — аватарку рисует эффект, в шапке остаётся только место под неё
@@ -48,6 +46,9 @@ struct ProfileView: View {
             OxBottomSearchBar(text: $query, focused: $searchFocused, prompt: "Поиск: тема, обои, Face ID…")
         }
             .oxProfileChrome()
+            // эффект внутри стека: при переходе аватарка уезжает вместе с профилем, а не висит поверх
+            .oxionIslandMorph(morph, url: API.media(model.me?.photoUrl), name: model.me?.displayName ?? "",
+                              enabled: model.me != nil && query.isEmpty)
             .toolbar(inTab ? .automatic : .hidden, for: .tabBar)
             .navigationDestination(isPresented: $showCoins) { CoinsView() }
             .fullScreenCover(isPresented: $avatarStudio) { AvatarStudio() }
@@ -77,7 +78,7 @@ struct ProfileView: View {
                                 Text("@\(u)").foregroundStyle(Color.limeInk)
                             }
                         } chips: {
-                            CoinBalanceChip { showCoins = true }
+                            EmptyView()
                         }
                         .padding(.bottom, 10)
                         .listRowBackground(Color.clear)
@@ -99,7 +100,6 @@ struct ProfileView: View {
                 }
                 Section {
                     nav("Настройки", "gearshape.fill", Color(hex: 0x8E8E93)) { AppSettingsHubView() }
-                    nav("Saya Premium", "star.circle.fill", Color(hex: 0xFFB000)) { PremiumView() }
                     if model.me?.admin == true {
                         nav("Панель платформы", "shield.lefthalf.filled", Color(hex: 0xFF5A4E)) { PlatformView() }
                     }
@@ -129,7 +129,7 @@ struct ProfileView: View {
                     }
                     Button(role: .destructive) {
                         OxAlert.confirm(icon: "person.crop.circle.badge.xmark", title: "Удалить аккаунт?",
-                                        message: "Профиль, дневник, питание, данные «Здоровья», фото, публикации, истории и сообщения будут удалены с сервера, вход через Apple будет отозван. Это нельзя отменить.\n\nПодписка App Store (Premium или PRO) не отменяется удалением аккаунта — отмените её в Настройки → Apple ID → Подписки.",
+                                        message: "Профиль, фото, публикации, истории и сообщения будут удалены с сервера, вход через Apple будет отозван. Это нельзя отменить.",
                                         action: "Удалить навсегда", destructive: true) {
                             Task {
                                 do {
@@ -163,7 +163,7 @@ struct ProfileView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
                         Text("Ничего не нашлось по «\(query)»").font(.headline)
-                        Text("Попробуйте другое слово: «видео», «тема», «канал», «QR», «уведомления»…")
+                        Text("Попробуйте другое слово: «тема», «обои», «звонки», «QR», «уведомления»…")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
@@ -280,8 +280,13 @@ struct ProfileView: View {
         if model.me?.admin == true {
             list.append(OxSearchItem("Панель платформы", E, "shield.lefthalf.filled", Color(hex: 0xFF5A4E), ["админ", "admin", "модерация", "платформа"], push: { PlatformView() }))
         }
-        let fitness: Set<String> = ["Прогресс тела", "Фото до и после", "Цели", "Рекорды и достижения", "Челленджи", "Мой тренер", "ИИ-тренер", "Здоровье", "Твой статус", "План на 4 недели", "Карта", "Пробежка с GPS", "Дневник питания", "Сканер еды", "Умные устройства", "Посещения зала по NFC", "Тренировка вместе (SharePlay)", "Музыка для тренировки", "Магазин спортпита", "Мои заказы", "Партнёры и клубы", "Работа в Saya", "Медали", "Каталог упражнений с видео", "Упражнения", "Saya BODY 3D", "Тренер-камера (считает повторы)", "Дневник тренировок", "Найти тренера", "Избранные тренеры", "Моя анкета тренера", "Мои клиенты", "Расписание и запись", "PRO-размещение", "Game Center", "Будильники", "Не отвлекаться"]
-        return list.filter { !fitness.contains($0.title) }
+        // в поиске только то, что нужно мессенджеру
+        let keep: Set<String> = ["Изменить профиль", "Аватар и Memoji", "Доступы и разрешения", "Номер телефона", "Рядом",
+            "Мой профиль в ленте", "Моя визитка и QR", "Пригласить друзей", "Настройки", "Изменить мой профиль",
+            "Конфиденциальность и безопасность", "Сообщения", "Уведомления", "Звонки", "Блокировка и Face ID", "Оформление",
+            "Обои чата", "Анимации", "Вибрация", "Данные и память", "Настройки Saya в iPhone", "Политика конфиденциальности",
+            "Пользовательское соглашение", "Выйти", "Чаты", "Лента", "Написать в поддержку", "Панель платформы"]
+        return list.filter { keep.contains($0.title) || $0.title.hasPrefix("Ключи входа") }
     }
 
     private func row(_ title: String, _ icon: String, _ tint: Color) -> some View {
@@ -424,8 +429,6 @@ struct AppSettingsHubView: View {
 
             Section {
                 link("Оформление", "paintbrush.fill", Color(hex: 0x8E7CFF)) { AppearanceSettingsView() }
-                link("Визитка и пропуск", "wallet.pass.fill", Color(hex: 0x30C46A)) { CardPassSettingsView() }
-                link("Кольцевая подсветка", "lightbulb.max.fill", Color(hex: 0xF5C04A)) { EdgeLightSettingsView() }
                 Picker(selection: $hapticLevel) {
                     Text("Выкл.").tag("off"); Text("Мягкая").tag("soft"); Text("Обычная").tag("normal"); Text("Сильная").tag("strong")
                 } label: {
@@ -442,7 +445,6 @@ struct AppSettingsHubView: View {
                 link("Ключи входа · \(Biometry.name)", Biometry.icon, Color(hex: 0x58C770)) { LoginKeysView() }
                 link("Конфиденциальность", "hand.raised.fill", Color(hex: 0x3B8CF5)) { SafetyView() }
                 link("Доступы и разрешения", "checkmark.shield.fill", Color(hex: 0x0A84FF)) { PermissionsView() }
-                link("ИИ и данные", "sparkles.rectangle.stack.fill", Color(hex: 0x9B5CFF)) { AIConsentSettingsView() }
             } header: { Text("Безопасность и приватность") }
 
             Section {
@@ -463,26 +465,6 @@ struct AppSettingsHubView: View {
 
             Section {
                 link("Данные и память", "internaldrive.fill", Color(hex: 0x3478F6)) { DataStorageView() }
-                link("Хранилище Saya", "tray.full.fill", Color(hex: 0x30B0C7)) { LibraryView() }
-                link("Энергосбережение", "battery.50percent", Color(hex: 0xF0A030)) { EnergySettingsView() }
-            } header: { Text("Данные и батарея") }
-
-            Section {
-                link("Будильники", "alarm.fill", Color(hex: 0xF0A030)) { AlarmSettingsView() }
-                link("Не отвлекаться", "hourglass", Color(hex: 0x8E7CFF)) { ScreenTimeLockView() }
-            } header: { Text("Время") }
-
-            Section {
-                link("Saya OS — экосистема Apple", "sparkles.rectangle.stack.fill", Color.lime) { EcosystemView() }
-                link("Умные устройства", "dot.radiowaves.left.and.right", Color(hex: 0x3478F6)) { DevicePanelView() }
-                link("Game Center", "gamecontroller.fill", Color(hex: 0x0A84FF)) { GameCenterView() }
-                link("ИИ-ассистенты (MCP)", "sparkles", Color(hex: 0x8E5CF7)) { McpSettingsView() }
-            } header: { Text("Устройства и подключения") }
-
-            Section {
-                link("Партнёры и клубы", "qrcode.viewfinder", Color(hex: 0xFF9F0A)) { PartnersHubView() }
-                link("Работа в Saya", "briefcase.fill", Color(hex: 0x3FD6C9)) { WorkView() }
-                link("О Saya", "flame.fill", Color.lime) { AboutOxionView() }
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
@@ -492,7 +474,7 @@ struct AppSettingsHubView: View {
                     }
                 }
             } header: { Text("Ещё") } footer: {
-                Text("Вибрация, звуки и лента теперь меняются прямо здесь. В «Настройках» iPhone остались те же переключатели — они синхронизированы.")
+                Text("Saya \(AppSettings.version)")
             }
         }
         .navigationTitle("Настройки")

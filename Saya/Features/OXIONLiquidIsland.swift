@@ -34,6 +34,8 @@ final class OXIONProfileScrollController {
     var config = OXIONMorphConfiguration()
     /// где сейчас «место» аватарки в шапке (глобальные координаты)
     var slot: CGRect = .zero
+    /// шапка профиля на экране: при переходе на вложенный экран аватарка не должна висеть поверх
+    var visible = true
     var island: CGRect?
     var screen: CGSize = .zero
 
@@ -208,7 +210,8 @@ extension View {
     /// Подключить эффект к экрану: слой рисуется поверх всего, включая панель навигации
     func oxionIslandMorph(_ ctrl: OXIONProfileScrollController, url: URL?, name: String, enabled: Bool) -> some View {
         self
-            .overlay { if enabled { OXIONMetaballRenderer(ctrl: ctrl, url: url, name: name) } }
+            .overlay { if enabled && ctrl.visible { OXIONMetaballRenderer(ctrl: ctrl, url: url, name: name).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.12), value: ctrl.visible)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { _ in
                 guard let w = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first?.keyWindow else { return }
                 ctrl.screen = w.bounds.size
@@ -244,6 +247,8 @@ struct OXProfileHero<Sub: View, Chips: View>: View {
                 .frame(width: morph.config.avatarSize, height: morph.config.avatarSize)
                 .contentShape(Circle())
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { morph.slot = $0 }
+                .onAppear { morph.visible = true }
+                .onDisappear { morph.visible = false }
                 .overlay(alignment: .bottomTrailing) {
                     if let badge {
                         Image(systemName: badge)

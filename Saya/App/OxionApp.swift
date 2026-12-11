@@ -136,20 +136,8 @@ struct OxionApp: App {
                     }
                     if scenePhase == .background {
                         AppResume.shared.didEnterBackground()
-                        Task { await SmartNotify.reschedule() }
                         OxAppDelegate.schedule()
                         QuickActions.update()
-                    }
-                    if scenePhase == .active, model.me != nil {
-                        Task {
-                            await WorkoutSync.flush()
-                            await WorkoutEngine.shared.syncActivity()
-                        }
-                    }
-                    // свернули приложение — обновляем виджет свежими данными
-                    if scenePhase == .background, model.me != nil {
-                        Task { await WidgetSync.refresh() }
-                        if HealthKitManager.shared.enabled { Task { await HealthKitManager.shared.refreshAndSync() } }
                     }
                 }
         }
@@ -368,7 +356,6 @@ final class AppModel {
         let m: Me = try await API.call("/me")
         me = m
         if let mt: Meta = try? await API.call("/meta") { meta = mt }
-        Task { await Catalog.refresh { self.muscleName($0) } }
     }
 
     func loadMe() async {
@@ -376,14 +363,12 @@ final class AppModel {
         do {
             let m: Me = try await API.call("/me")
             me = m
-            Task { await WidgetSync.refresh() }
             if meta == nil {
                 let mt: Meta? = try? await API.call("/meta")
                 meta = mt
             }
             phase = .ready
-            Task { await Catalog.refresh { self.muscleName($0) } }
-            Task { await SayaDemo.route(self) }
+                Task { await SayaDemo.route(self) }
         } catch let e as APIError where e.status == 401 {
             logoutLocal()
         } catch {
@@ -688,10 +673,6 @@ struct MainTabView: View {
         .sheet(item: $model.workoutBox) { b in NavigationStack { WorkoutDetailView(workoutId: b.id, onChanged: {}) } }
         .sheet(item: $model.bookTrainer) { b in BookingSheet(trainerId: b.id, trainerName: model.bookTrainerName) }
         .onChange(of: chats.unread) { QuickActions.update(unread: chats.unread) }
-        .fullScreenCover(isPresented: $model.showActiveWorkout) { ActiveWorkoutView() }
-        .onAppear { WatchLink.shared.activate() }
-        .onChange(of: engine.state?.phase) { WatchLink.shared.send(engine.state) }
-        .onChange(of: engine.state?.setsDoneAll) { WatchLink.shared.send(engine.state) }
         .task {
             // счётчик непрочитанных на вкладке «Чаты»
             while !Task.isCancelled {

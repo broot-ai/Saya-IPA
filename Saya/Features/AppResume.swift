@@ -76,17 +76,7 @@ final class AppResume {
         typealias Step = (title: String, critical: Bool, work: () async throws -> Void)
         let steps: [Step] = [
             ("Обновляем профиль…", true, { try await model.refreshMe() }),
-            ("Синхронизируем тренировки…", false, {
-                await WorkoutSync.flush()
-                await WorkoutEngine.shared.syncActivity()
-                await WidgetSync.refresh()
-            }),
-            ("Проверяем достижения…", false, { let _: AchResponse = try await API.call("/achievements") }),
-            ("Проверяем подписку…", false, { await PremiumStatus.shared.refresh(force: true) }),
-            ("Загружаем уведомления и записи…", false, {
-                InboxStore.shared.refresh()
-                if model.me?.mode == "trainer" { BookingStore.shared.refreshTrainer() }
-            })
+            ("Загружаем уведомления…", false, { InboxStore.shared.refresh() })
         ]
         for (i, s) in steps.enumerated() {
             step = s.title
