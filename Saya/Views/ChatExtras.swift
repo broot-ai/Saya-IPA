@@ -1,217 +1,256 @@
 import SwiftUI
-import UIKit
+import UniformTypeIdentifiers
 
-// MARK: - Меню сообщения по удержанию: реакции сверху, действия снизу (как в Telegram)
-
-struct MessageMenu: View {
-    enum Action { case react(String), reply, copy, forward, pin, edit, delete, save, search, report }
-
-    let message: Message
-    let chat: ChatItem?
-    var onClose: () -> Void
-    var action: (Action) -> Void
-
-    @State private var shown = false
-    static let emojis = ["❤️", "👍", "🔥", "😂", "😮", "😢", "🎉", "🙏", "👏", "🤝", "💯", "😍"]
-
-    private var canWrite: Bool { chat?.canWrite ?? true }
-    private var canPin: Bool { chat == nil || chat?.isPrivate == true || chat?.isSaved == true || chat?.isAdmin == true }
-    private var canEdit: Bool { message.isOut && !message.plain.isEmpty && Date().timeIntervalSince(ChatTime.date(message.at)) < 48 * 3600 && message.id > 0 }
-    private var canDelete: Bool { chat?.isChannel != true || chat?.isAdmin == true }
-
-    var body: some View {
-        ZStack {
-            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
-                .overlay(Color.black.opacity(0.15).ignoresSafeArea())
-                .onTapGesture(perform: onClose)
-            VStack(alignment: message.isOut ? .trailing : .leading, spacing: 10) {
-                Spacer(minLength: 0)
-                if message.id > 0 { reactionsBar }
-                MessageBubble(message: message, chat: chat, pos: BubblePos(first: true, last: true), peerRead: Int.max, interactive: false)
-                    .scaleEffect(shown ? 1 : 0.94)
-                    .shadow(color: .black.opacity(0.2), radius: 18, y: 8)
-                actions
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .frame(maxWidth: .infinity, alignment: message.isOut ? .trailing : .leading)
-        }
-        .onAppear { withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { shown = true } }
-    }
-
-    private var reactionsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(Array(Self.emojis.enumerated()), id: \.offset) { i, e in
-                    let mine = message.reactions?.contains { $0.emoji == e && $0.mine } == true
-                    Button { action(.react(e)) } label: {
-                        Text(e).font(.system(size: 28))
-                            .frame(width: 42, height: 42)
-                            .background(mine ? Color.sayaAccent.opacity(0.25) : .clear, in: Circle())
-                            .scaleEffect(shown ? 1 : 0.2)
-                            .animation(.spring(response: 0.4, dampingFraction: 0.55).delay(Double(i) * 0.025), value: shown)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 8).padding(.vertical, 4)
-        }
-        .frame(maxWidth: 300)
-        .glassEffect(.regular, in: .capsule)
-    }
-
-    private var actions: some View {
-        VStack(spacing: 0) {
-            if canWrite && message.id > 0 { row("Ответить", "arrowshape.turn.up.left", .reply) }
-            if !message.plain.isEmpty { row("Копировать", "doc.on.doc", .copy) }
-            if message.id > 0 { row("Переслать", "arrowshape.turn.up.right", .forward) }
-            if canPin && message.id > 0 { row(message.pinned == true ? "Открепить" : "Закрепить", message.pinned == true ? "pin.slash" : "pin", .pin) }
-            if canEdit { row("Изменить", "pencil", .edit) }
-            if message.media != nil { row("Сохранить фото", "square.and.arrow.down", .save) }
-            row("Поиск в чате", "magnifyingglass", .search)
-            if !message.isOut && message.id > 0 && chat?.isSaved != true { row("Пожаловаться", "exclamationmark.bubble", .report) }
-            if canDelete { row("Удалить", "trash", .delete, destructive: true) }
-        }
-        .frame(width: 250)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
-        .scaleEffect(shown ? 1 : 0.6, anchor: message.isOut ? .topTrailing : .topLeading)
-        .opacity(shown ? 1 : 0)
-    }
-
-    private func row(_ title: String, _ icon: String, _ a: Action, destructive: Bool = false) -> some View {
-        Button { Haptic.select(); action(a) } label: {
-            HStack {
-                Text(title)
-                Spacer()
-                Image(systemName: icon)
-            }
-            .foregroundStyle(destructive ? Color.red : .primary)
-            .padding(.horizontal, 16).padding(.vertical, 11)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: - Просмотр фото
-
-struct PhotoViewer: View {
-    let url: URL
-    @Environment(\.dismiss) private var dismiss
-    @State private var scale: CGFloat = 1
-    @State private var last: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var drag: CGSize = .zero
-    @State private var share = false
-
-    var body: some View {
-        ZStack {
-            Color.black.opacity(Double(max(CGFloat(0), 1 - abs(drag.height) / CGFloat(400)))).ignoresSafeArea()
-            RemoteImage(url: url, contentMode: .fit) { ProgressView().tint(.white) }
-                .scaleEffect(scale)
-                .offset(x: offset.width + drag.width, y: offset.height + drag.height)
-                .gesture(MagnifyGesture().onChanged { v in scale = max(1, min(5, last * v.magnification)) }.onEnded { _ in last = scale; if scale == 1 { withAnimation { offset = .zero } } })
-                .simultaneousGesture(DragGesture().onChanged { v in
-                    if scale > 1 { offset = CGSize(width: v.translation.width, height: v.translation.height) } else { drag = v.translation }
-                }.onEnded { v in
-                    if scale == 1 && abs(v.translation.height) > 120 { dismiss() } else { withAnimation(.spring) { drag = .zero } }
-                })
-                .onTapGesture(count: 2) { withAnimation(.spring) { scale = scale > 1 ? 1 : 2.5; last = scale; offset = .zero } }
-        }
-        .overlay(alignment: .top) {
-            HStack {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.headline).frame(width: 44, height: 44) }
-                    .glassEffect(.regular.interactive(), in: .circle)
-                Spacer()
-                Button {
-                    Task { if let img = await ImageCache.shared.load(url) { UIImageWriteToSavedPhotosAlbum(img, nil, nil, nil); Toast.show("Фото сохранено", icon: "photo.fill") } }
-                } label: { Image(systemName: "square.and.arrow.down").font(.headline).frame(width: 44, height: 44) }
-                    .glassEffect(.regular.interactive(), in: .circle)
-                Button { share = true } label: { Image(systemName: "square.and.arrow.up").font(.headline).frame(width: 44, height: 44) }
-                    .glassEffect(.regular.interactive(), in: .circle)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .opacity(drag == .zero ? 1 : 0)
-        }
-        .sheet(isPresented: $share) {
-            ShareImageSheet(url: url)
-        }
-        .preferredColorScheme(.dark)
-    }
-}
-
-struct ShareImageSheet: View {
-    let url: URL
-    @State private var img: UIImage?
-    var body: some View {
-        Group {
-            if let img { ShareSheet(items: [img]) } else { ProgressView() }
-        }
-        .task { img = await ImageCache.shared.load(url) }
-    }
-}
+// Как в Telegram:
+// • потянуть переписку вверх у самого низа — ИИ делает краткое содержание чата за 24 часа;
+// • зажать сообщение и потащить — слева выезжает список чатов, бросаешь на нужный — сообщение переслано
+//   с пометкой «Переслано от …».
 
 // MARK: - Пересылка
 
+struct ForwardResponse: Decodable {
+    struct Item: Decodable { let chatId: Int; let message: Message }
+    let items: [Item]
+}
+
+enum ChatForward {
+    /// переслать и вернуть имя чата для подсказки
+    @MainActor
+    static func send(_ messageId: Int, to chats: [ChatItem], text: String = "") async -> Bool {
+        do {
+            var body: [String: Any] = ["chat_ids": chats.map(\.id)]
+            if !text.isEmpty { body["text"] = text }
+            let _: ForwardResponse = try await API.call("/messages/\(messageId)/forward", method: "POST", body: body)
+            Haptic.success()
+            OxSound.play(.sent)
+            let who = chats.count == 1 ? (chats[0].peer.name ?? "чат") : "\(chats.count) чата"
+            OxAlert.show(icon: "arrowshape.turn.up.right.fill", title: "Переслано", message: "Сообщение переслано: \(who)")
+            return true
+        } catch {
+            OxAlert.error(error.localizedDescription)
+            return false
+        }
+    }
+}
+
+/// Ловит момент, когда поднятое сообщение начали тащить (а не просто держат для меню)
+struct ForwardStartDrop: DropDelegate {
+    var onMove: () -> Void
+    var onEnd: () -> Void
+    func validateDrop(info: DropInfo) -> Bool { true }
+    func dropEntered(info: DropInfo) { onMove() }
+    func dropUpdated(info: DropInfo) -> DropProposal? { onMove(); return DropProposal(operation: .cancel) }
+    func performDrop(info: DropInfo) -> Bool { onEnd(); return false }
+}
+
+/// Панель чатов, которая выезжает слева, пока тащишь сообщение
+struct ForwardDragPanel: View {
+    let currentChatId: Int
+    let messageId: Int
+    var onClose: () -> Void
+    @Environment(ChatsStore.self) private var chats
+    @State private var target: Int?
+    @State private var shown = false
+
+    private var list: [ChatItem] { chats.items.filter { $0.id != currentChatId && $0.archived != true } }
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                // всё вне панели — «отмена»: бросил мимо, панель уехала
+                Color.black.opacity(shown ? 0.28 : 0)
+                    .ignoresSafeArea()
+                    .onDrop(of: [.plainText], isTargeted: nil) { _ in close(); return true }
+                    .onTapGesture { close() }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack {
+                        Text("Переслать").font(.title3.bold())
+                        Spacer()
+                        Button { close() } label: {
+                            Image(systemName: "xmark").accessibilityLabel("Закрыть").font(.subheadline.bold()).frame(width: 32, height: 32)
+                        }
+                        .buttonStyle(.glass)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, geo.safeAreaInsets.top + 8)
+                    .padding(.bottom, 8)
+                    Text("Отпустите сообщение на чате").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.bottom, 6)
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(list) { c in row(c) }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 40)
+                    }
+                }
+                .frame(width: min(geo.size.width * 0.78, 340))
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(.regularMaterial)
+                .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 28, topTrailingRadius: 28, style: .continuous))
+                .shadow(color: .black.opacity(0.25), radius: 24, x: 6)
+                .offset(x: shown ? 0 : -min(geo.size.width * 0.78, 340) - 30)
+                .ignoresSafeArea()
+            }
+        }
+        .onAppear {
+            Haptic.tap(.soft)
+            withAnimation(.spring(duration: 0.38, bounce: 0.18)) { shown = true }
+        }
+    }
+
+    private func row(_ c: ChatItem) -> some View {
+        let on = target == c.id
+        return HStack(spacing: 12) {
+            Avatar(url: API.media(c.peer.photo), name: c.peer.name ?? "?", size: on ? 50 : 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(c.peer.name ?? "Пользователь").font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(c.last ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if on {
+                Image(systemName: "arrowshape.turn.up.right.circle.fill").font(.title2).foregroundStyle(Color.limeInk)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(on ? Color.lime.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .scaleEffect(on ? 1.03 : 1)
+        .animation(.spring(duration: 0.25), value: on)
+        .contentShape(Rectangle())
+        .onDrop(of: [.plainText], isTargeted: Binding(get: { target == c.id }, set: { v in
+            if v { if target != c.id { target = c.id; Haptic.tap(.soft) } } else if target == c.id { target = nil }
+        })) { _ in
+            let chat = c
+            Task {
+                if await ChatForward.send(messageId, to: [chat]) {
+                    // в списке чатов этот чат поднимется наверх
+                    await chats.load()
+                }
+            }
+            close()
+            return true
+        }
+        .onTapGesture {
+            let chat = c
+            Task { _ = await ChatForward.send(messageId, to: [chat]); await chats.load() }
+            close()
+        }
+    }
+
+    private func close() {
+        withAnimation(.smooth(duration: 0.28)) { shown = false }
+        Task {
+            try? await Task.sleep(for: .milliseconds(280))
+            onClose()
+        }
+    }
+}
+
+/// Пересылка из меню «Переслать»: выбор одного или нескольких чатов и комментарий
 struct ForwardSheet: View {
-    let message: Message
+    let currentChatId: Int
+    let messageId: Int
+    @Environment(ChatsStore.self) private var chats
     @Environment(\.dismiss) private var dismiss
-    @State private var store = ChatsStore.shared
-    @State private var picked = Set<Int>()
-    @State private var query = ""
+    @State private var picked: Set<Int> = []
+    @State private var q = ""
+    @State private var comment = ""
     @State private var sending = false
 
     private var list: [ChatItem] {
-        let base = store.items.filter { $0.canWrite }
-        let saved = base.filter(\.isSaved)
-        let rest = base.filter { !$0.isSaved }
-        let all = saved + rest
-        return query.isEmpty ? all : all.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        let l = chats.items.filter { $0.id != currentChatId }
+        let s = q.trimmingCharacters(in: .whitespaces).lowercased()
+        return s.isEmpty ? l : l.filter { ($0.peer.name ?? "").lowercased().contains(s) }
     }
 
     var body: some View {
         NavigationStack {
             List(list) { c in
                 Button {
-                    if picked.contains(c.id) { picked.remove(c.id) } else { picked.insert(c.id) }
-                    Haptic.select()
+                    withAnimation(.smooth(duration: 0.2)) {
+                        if picked.contains(c.id) { picked.remove(c.id) } else if picked.count < 10 { picked.insert(c.id) }
+                    }
+                    Haptic.tap(.soft)
                 } label: {
                     HStack(spacing: 12) {
-                        ChatAvatar(chat: c, size: 42)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(c.isSaved ? "Избранное" : c.title).font(.body.weight(.medium))
-                            if c.isGroup || c.isChannel { Text(Plural.members(c.membersCount ?? 0, channel: c.isChannel)).font(.caption).foregroundStyle(.secondary) }
-                        }
+                        Avatar(url: API.media(c.peer.photo), name: c.peer.name ?? "?", size: 42)
+                        Text(c.peer.name ?? "Пользователь").foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: picked.contains(c.id) ? "checkmark.circle.fill" : "circle")
-                            .font(.title3).foregroundStyle(picked.contains(c.id) ? Color.sayaAccent : Color.secondary)
+                            .font(.title3)
+                            .foregroundStyle(picked.contains(c.id) ? Color.limeInk : Color.secondary.opacity(0.5))
+                            .contentTransition(.symbolEffect(.replace))
                     }
                 }
-                .buttonStyle(.plain)
             }
+            .oxFitSheet()
             .listStyle(.plain)
-            .searchable(text: $query, prompt: "Кому переслать")
-            .navigationTitle("Переслать").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(sending ? "…" : "Отправить") { Task { await send() } }
-                        .disabled(picked.isEmpty || sending).fontWeight(.semibold)
+            .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Поиск чатов")
+            .navigationTitle("Переслать")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
+            .safeAreaInset(edge: .bottom) {
+                if !picked.isEmpty {
+                    HStack(spacing: 8) {
+                        TextField("Комментарий", text: $comment)
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .glassEffect(.regular, in: .capsule)
+                        Button {
+                            Task {
+                                sending = true
+                                let sel = chats.items.filter { picked.contains($0.id) }
+                                if await ChatForward.send(messageId, to: sel, text: comment.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                                    await chats.load()
+                                    dismiss()
+                                }
+                                sending = false
+                            }
+                        } label: {
+                            Image(systemName: "arrow.up").accessibilityLabel("Отправить").font(.headline).frame(width: 40, height: 40)
+                        }
+                        .buttonStyle(.glassProminent)
+                        .disabled(sending)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .task { if !store.loaded { await store.load() } }
+            .task { if chats.items.isEmpty { await chats.load() } }
         }
-    }
-
-    private func send() async {
-        sending = true
-        do {
-            _ = try await API.call("/messages/\(message.id)/forward", method: "POST", body: ["chat_ids": Array(picked)], as: API.OK.self)
-            Toast.show(picked.count == 1 ? "Сообщение переслано" : "Переслано в \(picked.count) чата", icon: "arrowshape.turn.up.right.fill")
-            dismiss()
-            await store.load()
-        } catch { Toast.error(error); sending = false }
+        .presentationDragIndicator(.visible)
     }
 }
+
+// MARK: - Краткое содержание чата
+
+/// Подсказка внизу чата, пока тянешь вверх
+struct PullSummaryHint: View {
+    /// 0…1 — насколько дотянули
+    let progress: CGFloat
+    var body: some View {
+        let ready = progress >= 1
+        HStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(Color.primary.opacity(0.15), lineWidth: 2.5)
+                Circle().trim(from: 0, to: min(1, progress))
+                    .stroke(Color.limeInk, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: ready ? "sparkles" : "arrow.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .contentTransition(.symbolEffect(.replace))
+            }
+            .frame(width: 24, height: 24)
+            Text(ready ? "Отпустите — краткое содержание" : "Потяните для краткого содержания")
+                .font(.footnote.weight(.semibold))
+                .contentTransition(.opacity)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .glassEffect(.regular, in: .capsule)
+        .opacity(Double(min(1, 0.35 + progress * 1.6)))
+        .scaleEffect(0.85 + 0.15 * min(1, progress), anchor: .bottom)
+        .animation(.smooth(duration: 0.2), value: ready)
+        .allowsHitTesting(false)
+    }
+}
+

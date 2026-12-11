@@ -1,201 +1,254 @@
 import SwiftUI
+import AuthenticationServices
 
-// MARK: - Вход через Telegram-бота
-
+/// Вход через Telegram-бота: приложение создаёт заявку, человек подтверждает её в боте,
+/// приложение каждые 2 секунды спрашивает сервер, подтверждено ли.
 struct LoginView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var page = 0
-    @State private var waiting = false
-    @State private var code: String?
-    @State private var error: String?
-    @State private var poll: Task<Void, Never>?
-    @State private var serverSheet = false
-    @State private var anim = false
 
-    private let pages: [(String, String, String)] = [
-        ("Saya", "Быстрый и красивый мессенджер.\nЧаты, группы, каналы и истории.", "sparkle"),
-        ("Истории", "Делитесь моментами — они исчезнут\nчерез 24 часа.", "circle.dashed.inset.filled"),
-        ("Каналы", "Читайте любимых авторов\nи создавайте свои каналы.", "megaphone.fill"),
-        ("Ваше @имя", "Выберите имя пользователя — по нему\nвас найдут друзья.", "at"),
-    ]
+    @State private var busy = false
+    @State private var errorText: String?
+    @State private var pollTask: Task<Void, Never>?
+    @State private var showCode = false
+    @State private var code = ""
+    @State private var phoneLogin = false
 
     var body: some View {
         ZStack {
-            SayaGradient.night.ignoresSafeArea()
-            Sparkles().ignoresSafeArea().opacity(0.6)
-            VStack(spacing: 0) {
-                Spacer(minLength: 40)
-                ZStack {
-                    Circle().fill(Color.sayaBlue.opacity(0.35)).frame(width: 260, height: 260).blur(radius: 60)
-                        .scaleEffect(anim ? 1.1 : 0.9)
-                    if page == 0 {
-                        SayaLogo(size: 150).transition(.scale.combined(with: .opacity))
-                    } else {
-                        Image(systemName: pages[page].2)
-                            .font(.system(size: 76, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 150, height: 150)
-                            .glassEffect(.regular.tint(Color.sayaBlue.opacity(0.35)), in: .rect(cornerRadius: 40))
-                            .transition(.scale.combined(with: .opacity))
-                            .id(page)
-                    }
-                }
-                .frame(height: 240)
-                TabView(selection: $page) {
-                    ForEach(pages.indices, id: \.self) { i in
-                        VStack(spacing: 12) {
-                            Text(pages[i].0).font(.system(size: 34, weight: .bold, design: .rounded))
-                            Text(pages[i].1).font(.body).multilineTextAlignment(.center).opacity(0.8)
-                        }
-                        .foregroundStyle(.white)
-                        .tag(i)
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(height: 140)
-                HStack(spacing: 7) {
-                    ForEach(pages.indices, id: \.self) { i in
-                        Capsule().fill(.white.opacity(i == page ? 1 : 0.35)).frame(width: i == page ? 20 : 7, height: 7)
-                    }
-                }
-                .animation(.snappy, value: page)
+            LinearGradient(colors: [Color.black, Color.lime.opacity(0.16)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+
+            VStack(spacing: 16) {
                 Spacer()
-                VStack(spacing: 14) {
-                    if let error {
-                        Text(error).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center)
-                    }
-                    if waiting {
-                        VStack(spacing: 10) {
-                            HStack(spacing: 10) {
-                                ProgressView().tint(.white)
-                                Text("Ждём подтверждения в Telegram…").foregroundStyle(.white.opacity(0.9))
-                            }
-                            Text("Нажмите «Войти в Saya» в сообщении от бота и вернитесь сюда.")
-                                .font(.footnote).foregroundStyle(.white.opacity(0.6)).multilineTextAlignment(.center)
-                            Button("Отмена") { cancel() }.foregroundStyle(.white.opacity(0.8))
-                        }
-                        .padding(18)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 24))
-                    }
-                    Button { Task { await start() } } label: {
+                FlameMark(size: 96)
+                Text("Saya")
+                    .font(.system(size: 44, weight: .bold, design: .rounded))
+                Text("Тренеры, тренировки и прогресс\nв одном приложении")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                Spacer()
+
+                if let errorText {
+                    Text(errorText)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                }
+
+                if hasKey {
+                    Button {
+                        Task { await keyLogin() }
+                    } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: "paperplane.fill")
-                            Text(waiting ? "Открыть Telegram ещё раз" : "Войти через Telegram").fontWeight(.semibold)
+                            Image(systemName: Biometry.icon)
+                            Text("Войти по \(Biometry.name)")
                         }
-                        .frame(maxWidth: .infinity).padding(.vertical, 6)
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
                     }
                     .buttonStyle(.glassProminent)
-                    .controlSize(.extraLarge)
-                    .tint(Color(hex: 0x2AABEE))
-                    Text("Вход подтверждается в Telegram-боте Saya.\nНомер телефона не нужен.")
-                        .font(.caption).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
-                        .onLongPressGesture { serverSheet = true }
+                    .tint(Color.lime)
+                    .foregroundStyle(Color.onLime)
+                    .disabled(busy)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+
+                Button {
+                    Task { await startLogin() }
+                } label: {
+                    HStack(spacing: 10) {
+                        if busy {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "paperplane.fill")
+                        }
+                        Text(busy ? "Подтвердите вход в Telegram…" : "Войти через Telegram")
+                    }
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(busy)
+
+                SignInWithAppleButton(.signIn) { req in
+                    req.requestedScopes = [.fullName]
+                } onCompletion: { result in
+                    Task { await appleLogin(result) }
+                }
+                .signInWithAppleButtonStyle(.white)
+                .frame(height: 46)
+                .clipShape(Capsule())
+
+                HStack(spacing: 10) {
+                    Button {
+                        phoneLogin = true
+                    } label: {
+                        Label("По номеру", systemImage: "phone.fill").frame(maxWidth: .infinity)
+                    }
+                    Button {
+                        showCode = true
+                    } label: {
+                        Label("Код из бота", systemImage: "number").frame(maxWidth: .infinity)
+                    }
+                    Button {
+                        Task { await passkeyLogin() }
+                    } label: {
+                        Label("Passkey", systemImage: "person.badge.key.fill").frame(maxWidth: .infinity)
+                    }
+                }
+                .font(.subheadline.bold())
+                .lineLimit(1)
+                .buttonStyle(.glass)
+
+                if busy {
+                    Button("Отменить") {
+                        pollTask?.cancel()
+                        busy = false
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                }
+                LegalConsentLine().padding(.top, 4)
             }
+            .padding(24)
         }
-        .onAppear { withAnimation(.easeInOut(duration: 3).repeatForever(autoreverses: true)) { anim = true } }
-        .task {
-            // автосмена слайдов
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(3.5))
-                if !waiting { withAnimation(.smooth) { page = (page + 1) % pages.count } }
+        .alert("Код из бота", isPresented: $showCode) {
+            TextField("8 цифр", text: $code)
+                .keyboardType(.numberPad)
+            Button("Войти") {
+                Task { await loginByCode() }
             }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Отправьте боту команду /code и введите полученный код")
         }
-        .sheet(isPresented: $serverSheet) { ServerSheet().presentationDetents([.medium]) }
+        .onDisappear { pollTask?.cancel() }
+        .sheet(isPresented: $phoneLogin) { PhoneVerifyView(mode: .login) }
     }
 
-    private func start() async {
-        error = nil
+    private struct AppleToken: Decodable { let token: String }
+
+    private func appleLogin(_ result: Result<ASAuthorization, Error>) async {
+        errorText = nil
+        switch result {
+        case .failure(let e):
+            let code = (e as? ASAuthorizationError)?.code
+            if code == .canceled { return }
+            errorText = code == .unknown
+                ? "Вход через Apple работает в версии из TestFlight или App Store."
+                : e.localizedDescription
+        case .success(let auth):
+            guard let cred = auth.credential as? ASAuthorizationAppleIDCredential,
+                  let data = cred.identityToken, let jwt = String(data: data, encoding: .utf8) else {
+                errorText = "Apple не прислал токен входа"
+                return
+            }
+            let name = [cred.fullName?.givenName, cred.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
+            do {
+                // authorizationCode нужен серверу, чтобы при удалении аккаунта отозвать вход через Apple
+                let code = cred.authorizationCode.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                let r: AppleToken = try await API.call("/login/apple", method: "POST", body: ["token": jwt, "name": name, "code": code])
+                await model.loggedIn(token: r.token)
+            } catch {
+                errorText = error.localizedDescription
+            }
+        }
+    }
+
+    private func startLogin() async {
+        errorText = nil
+        busy = true
         Haptic.tap()
         do {
-            let r: AuthStart = try await API.call("/auth/start", method: "POST", body: ["device": UIDevice.current.name + " · iOS " + UIDevice.current.systemVersion])
-            code = r.code
-            if let tg = r.tg.flatMap(URL.init(string:)), UIApplication.shared.canOpenURL(tg) { openURL(tg) }
-            else if let l = r.link.flatMap(URL.init(string:)) { openURL(l) }
-            else { error = "Бот для входа ещё не настроен на сервере" ; return }
-            withAnimation { waiting = true }
-            poll?.cancel()
-            poll = Task { await pollLoop(r.code) }
+            let s: LoginStart = try await API.call("/login/start", method: "POST", body: [:])
+            // вход — сразу в Telegram, минуя внутренний браузер
+            if let url = URL(string: s.link) { openTelegram(url) }
+            pollTask?.cancel()
+            let token = s.token
+            pollTask = Task { await poll(token: token) }
         } catch {
-            self.error = error.localizedDescription
+            errorText = error.localizedDescription
+            busy = false
         }
     }
 
-    private func pollLoop(_ c: String) async {
+    @State private var hasKey = DeviceLoginKey.exists
+
+    private func keyLogin() async {
+        errorText = nil
+        do {
+            let t = try await DeviceLoginKey.login()
+            await model.loggedIn(token: t)
+        } catch LoginKeyError.cancelled {
+        } catch {
+            errorText = error.localizedDescription
+            hasKey = DeviceLoginKey.exists
+        }
+    }
+
+    private func passkeyLogin() async {
+        errorText = nil
+        do {
+            let t = try await PasskeyFlow.login()
+            await model.loggedIn(token: t)
+        } catch LoginKeyError.cancelled {
+        } catch { errorText = error.localizedDescription }
+    }
+
+    private func poll(token: String) async {
         for _ in 0..<300 {
             try? await Task.sleep(for: .seconds(2))
             if Task.isCancelled { return }
-            guard let r: AuthPoll = try? await API.call("/auth/poll?code=\(c)") else { continue }
-            if r.status == "ok", let t = r.token, let u = r.user {
-                Haptic.success()
-                model.signedIn(token: t, me: u)
-                return
-            }
-            if r.status == "expired" { error = "Код устарел — попробуйте ещё раз"; waiting = false; return }
-        }
-    }
-
-    private func cancel() { poll?.cancel(); withAnimation { waiting = false } }
-}
-
-/// Мерцающие звёздочки на фоне
-struct Sparkles: View {
-    var count = 26
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20)) { tl in
-            Canvas { g, size in
-                let t = tl.date.timeIntervalSinceReferenceDate
-                var rng = SplitRandom(seed: 7)
-                for i in 0..<count {
-                    let x = rng.next() * size.width, y = rng.next() * size.height
-                    let s = 4 + rng.next() * 10
-                    let a = 0.25 + 0.75 * (0.5 + 0.5 * sin(t * (0.6 + rng.next()) + Double(i)))
-                    g.opacity = a * 0.7
-                    g.fill(Sparkle().path(in: CGRect(x: x, y: y, width: s, height: s)), with: .color(.white))
+            do {
+                let r: LoginPoll = try await API.call("/login/poll", method: "POST", body: ["token": token])
+                if r.status == "ok", let t = r.token {
+                    busy = false
+                    await model.loggedIn(token: t)
+                    return
                 }
-            }
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-struct SplitRandom {
-    var state: UInt64
-    init(seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
-    mutating func next() -> Double {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        z = z ^ (z >> 31)
-        return Double(z % 10_000) / 10_000
-    }
-}
-
-struct ServerSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var server = UserDefaults.standard.string(forKey: "server") ?? ""
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField(API.defaultServer, text: $server)
-                        .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                } header: { Text("Адрес сервера") } footer: { Text("Оставьте пустым, чтобы использовать сервер Saya по умолчанию.") }
-            }
-            .navigationTitle("Сервер")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Готово") {
-                        UserDefaults.standard.set(server.trimmingCharacters(in: .whitespaces), forKey: "server")
-                        dismiss()
-                    }
+                if r.status == "expired" {
+                    errorText = "Время на вход истекло. Нажмите «Войти» ещё раз."
+                    busy = false
+                    return
                 }
+            } catch {
+                // сеть пропала на секунду — пробуем дальше
             }
         }
+        busy = false
+    }
+
+    private func loginByCode() async {
+        errorText = nil
+        do {
+            let r: TokenResponse = try await API.call("/login", method: "POST", body: ["code": code])
+            code = ""
+            await model.loggedIn(token: r.token)
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+}
+
+
+/// Открыть ссылку входа в приложении Telegram (tg://), а если его нет — в Safari
+@MainActor
+func openTelegram(_ url: URL) {
+    var tg: URL?
+    if (url.host ?? "").lowercased().hasSuffix("t.me"), let c = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+        let parts = c.path.split(separator: "/").map(String.init)
+        if let bot = parts.first {
+            var t = URLComponents(string: "tg://resolve")!
+            t.queryItems = [URLQueryItem(name: "domain", value: bot)] + (c.queryItems ?? [])
+            tg = t.url
+        }
+    }
+    if let tg, UIApplication.shared.canOpenURL(tg) {
+        UIApplication.shared.open(tg)
+    } else {
+        UIApplication.shared.open(url, options: [.universalLinksOnly: false])
     }
 }

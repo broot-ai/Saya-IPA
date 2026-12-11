@@ -8,11 +8,15 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.0.0"
+    MARKETING_VERSION: "2.0.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Manual
     TARGETED_DEVICE_FAMILY: "1"
+packages:
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    from: "125.0.0"
 targets:
   Saya:
     type: application
@@ -23,6 +27,8 @@ targets:
         excludes:
           - "Settings.bundle"
           - "Info.plist"
+          - "Saya.entitlements"
+      - path: Shared
       - path: Saya/Settings.bundle
         type: folder
         buildPhase: resources
@@ -32,9 +38,15 @@ targets:
         PRODUCT_NAME: Saya
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIcon-Ocean AppIcon-Sunset AppIcon-Violet AppIcon-Gold AppIcon-Ruby AppIcon-Ice AppIcon-Night AppIcon-Forest AppIcon-Light"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Saya/Info.plist
         ENABLE_PREVIEWS: YES
+        CODE_SIGN_ENTITLEMENTS: Saya/Saya.entitlements
+    dependencies:
+      - target: SayaShare
+        embed: true
+      - package: WebRTC
     info:
       path: Saya/Info.plist
       properties:
@@ -42,28 +54,91 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
-        CFBundleLocalizations: [ru]
         LSRequiresIPhoneOS: true
+        CFBundleLocalizations: [ru, en, fr, de]
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen:
           UIColorName: LaunchBackground
+          UIImageRespectsSafeAreaInsets: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         LSApplicationQueriesSchemes:
           - tg
+          - instagram-stories
+        NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: ai.broot.saya
             CFBundleURLSchemes:
               - saya
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
-        NSCameraUsageDescription: Saya использует камеру, чтобы вы могли снять фото для чата или истории.
-        NSPhotoLibraryUsageDescription: Saya открывает галерею, чтобы вы могли отправить фото в чат, историю или поставить аватарку.
-        NSPhotoLibraryAddUsageDescription: Saya сохраняет фото из чатов в вашу галерею, когда вы нажимаете «Сохранить».
+        NSCameraUsageDescription: Saya использует камеру для видеозвонков, фото, видео и кружков в чатах, ленте и историях.
+        NSMicrophoneUsageDescription: Saya использует микрофон для звонков, голосовых и видеосообщений.
+        NSPhotoLibraryUsageDescription: Saya открывает галерею, чтобы вы могли отправить фото и видео.
+        NSPhotoLibraryAddUsageDescription: Saya сохраняет фото и видео из чатов в вашу галерею.
+        NSContactsUsageDescription: Saya показывает, кто из ваших контактов уже в Saya, и помогает пригласить друзей. Номера не отправляются на сервер — только их отпечатки.
+        NSLocationWhenInUseUsageDescription: Saya отправляет вашу геопозицию в чат, только когда вы сами делитесь местом.
+        NSFaceIDUsageDescription: Saya использует Face ID для входа без пароля и блокировки приложения.
+        NSNearbyInteractionUsageDescription: Saya показывает расстояние до друзей рядом, если вы оба открыли «Люди рядом».
+        NSLocalNetworkUsageDescription: Saya находит рядом других пользователей Saya, когда вы оба открыли «Люди рядом».
+        NSBonjourServices:
+          - _oxion-near._tcp
+          - _oxion-near._udp
+        NSUserActivityTypes:
+          - INStartCallIntent
+          - INStartAudioCallIntent
+          - INStartVideoCallIntent
+        UIBackgroundModes:
+          - voip
+          - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - ai.broot.saya.refresh
         UIApplicationShortcutItems:
+          - UIApplicationShortcutItemType: ai.broot.saya.qr
+            UIApplicationShortcutItemTitle: Мой QR-код
+            UIApplicationShortcutItemIconSymbolName: qrcode
           - UIApplicationShortcutItemType: ai.broot.saya.compose
-            UIApplicationShortcutItemTitle: Новое сообщение
+            UIApplicationShortcutItemTitle: Новый пост
             UIApplicationShortcutItemIconSymbolName: square.and.pencil
-          - UIApplicationShortcutItemType: ai.broot.saya.saved
-            UIApplicationShortcutItemTitle: Избранное
-            UIApplicationShortcutItemIconSymbolName: bookmark.fill
+
+  SayaShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SayaShare
+        excludes:
+          - "Info.plist"
+          - "SayaShare.entitlements"
+      - path: Shared/ShareInbox.swift
+      - path: Shared/OxLibrary.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.broot.saya.share
+        PRODUCT_NAME: SayaShare
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: SHARE_EXT
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: SayaShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: SayaShare/SayaShare.entitlements
+        SKIP_INSTALL: YES
+    info:
+      path: SayaShare/Info.plist
+      properties:
+        CFBundleDisplayName: Saya
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+              NSExtensionActivationSupportsMovieWithMaxCount: 20
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 20
+            PHSupportedMediaTypes:
+              - Image
+              - Video
