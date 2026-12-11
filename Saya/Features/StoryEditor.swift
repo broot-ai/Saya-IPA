@@ -1543,7 +1543,9 @@ struct StoryCanvasView: UIViewRepresentable {
                     let sz = last.path.last?.size ?? CGSize(width: state.width, height: state.width)
                     for sgn in [1.0, -1.0] {
                         let a = 0.5 * sgn
-                        let rx = ux * cos(a) - uy * sin(a), ry = ux * sin(a) + uy * cos(a)
+                        let ca = CGFloat(Foundation.cos(Double(a))), sa = CGFloat(Foundation.sin(Double(a)))
+                        let rx: CGFloat = ux * ca - uy * sa
+                        let ry: CGFloat = ux * sa + uy * ca
                         let tip = CGPoint(x: end.x - rx * L, y: end.y - ry * L)
                         let path = PKStrokePath(controlPoints: [
                             PKStrokePoint(location: end, timeOffset: 0, size: sz, opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2),

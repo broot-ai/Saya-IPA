@@ -47,7 +47,7 @@ private struct DustBurst: View {
             let c = CGPoint(x: size.width / 2, y: size.height / 2)
             for i in 0..<260 {
                 let fi = Double(i)
-                func r(_ k: Double) -> Double { let x = sin(fi * 12.9898 + k * 78.233) * 43758.5453; return x - floor(x) }
+                func r(_ k: Double) -> Double { let x: Double = Foundation.sin(Double(fi) * 12.9898 + k * 78.233) * 43758.5453; return x - Foundation.floor(x) }
                 // частица стартует внутри стикера и улетает вверх-вправо
                 let sx = c.x + (r(1) - 0.5) * (size.width - 120)
                 let sy = c.y + (r(2) - 0.5) * (size.height - 120)

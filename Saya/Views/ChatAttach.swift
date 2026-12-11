@@ -114,7 +114,7 @@ struct ChatAttachSheet: View {
         var title: String { switch self { case .gallery: "Галерея"; case .gift: "Подарок"; case .cards: "Карточки"; case .location: "Геопозиция" } }
         var icon: String { switch self { case .gallery: "photo.on.rectangle.angled"; case .gift: "gift.fill"; case .cards: "rectangle.stack.fill"; case .location: "location.fill" } }
     }
-    private var tabs: [Tab] { Tab.allCases.filter { $0 != .gift || giftTo != nil } }
+    private var tabs: [Tab] { Tab.allCases.filter { $0 != .cards && ($0 != .gift || giftTo != nil) } }
     @State private var detent: PresentationDetent = .medium
     @State private var giftH: CGFloat = 0
     private var detents: Set<PresentationDetent> {

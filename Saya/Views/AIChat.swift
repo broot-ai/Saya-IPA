@@ -10,8 +10,11 @@ struct AIDots: View {
 
     private static let dots: [(CGFloat, CGFloat, Bool)] = {
         let a: CGFloat = 0.168, b: CGFloat = 0.418
-        var d: [(CGFloat, CGFloat, Bool)] = [(-a, -a, true), (a, -a, true), (-a, a, true), (a, a, true)]
-        d += [(-a, -b, false), (a, -b, false), (b, -a, false), (b, a, false), (a, b, false), (-a, b, false), (-b, a, false), (-b, -a, false)]
+        let na: CGFloat = -a, nb: CGFloat = -b
+        var d: [(CGFloat, CGFloat, Bool)] = []
+        d.append((na, na, true)); d.append((a, na, true)); d.append((na, a, true)); d.append((a, a, true))
+        d.append((na, nb, false)); d.append((a, nb, false)); d.append((b, na, false)); d.append((b, a, false))
+        d.append((a, b, false)); d.append((na, b, false)); d.append((nb, a, false)); d.append((nb, na, false))
         return d
     }()
 

@@ -142,8 +142,8 @@ struct FeedView: View {
                             store.noCity ? "Город не выбран" : (store.tab == "following" ? "Здесь будут ваши подписки" : "Пока пусто"),
                             systemImage: store.tab == "following" ? "person.2" : "flame",
                             description: Text(store.noCity ? "Выберите город в профиле — покажем, что пишут рядом"
-                                              : store.tab == "following" ? "Подпишитесь на тренеров и людей с похожей целью"
-                                              : "Станьте первым — расскажите о тренировке"))
+                                              : store.tab == "following" ? "Подпишитесь на друзей и интересных людей"
+                                              : "Станьте первым — поделитесь чем-нибудь"))
                             .padding(.top, 40)
                     }
                 }
@@ -230,7 +230,6 @@ struct FeedView: View {
             Spacer()
             HStack(spacing: 4) {
                 quick("photo.on.rectangle", .photo)
-                quick("dumbbell", .workout)
                 quick("chart.bar.xaxis", .poll)
             }
         }

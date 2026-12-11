@@ -315,9 +315,17 @@ struct ChatSummarySheet: View {
         }
     }
 
+    static func allDays(_ d: ChatSummary) -> [String] {
+        var set = Set<String>()
+        for n in d.notes ?? [] { if let x = n.day { set.insert(x) } }
+        for sec in d.sections ?? [] { for it in sec.items { if let x = it.day { set.insert(x) } } }
+        for w in d.workouts ?? [] { if let x = w.day { set.insert(x) } }
+        return set.sorted(by: >)
+    }
+
     /// всё вперемешку по дням: заметки, пункты и тренировки
     @ViewBuilder private func daysView(_ d: ChatSummary) -> some View {
-        let days = Set((d.notes ?? []).compactMap(\.day) + (d.sections ?? []).flatMap { $0.items.compactMap(\.day) } + (d.workouts ?? []).compactMap(\.day)).sorted(by: >)
+        let days = Self.allDays(d)
         ForEach(days, id: \.self) { day in
             VStack(alignment: .leading, spacing: 10) {
                 Text(SummaryDay.title(day)).font(.headline)

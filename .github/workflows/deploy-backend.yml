@@ -1,0 +1,39 @@
+# Деплой сервера Saya на Cloudflare Workers.
+# Секреты репозитория (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BOT_TOKEN, BOT_USERNAME, WEBHOOK_SECRET
+name: Деплой сервера Saya
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Проверка синтаксиса
+        run: node --check backend/worker.js
+      - name: Деплой
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: backend
+        run: |
+          npm i -g wrangler@4 >/dev/null 2>&1
+          wrangler deploy 2>&1 | tee deploy.log
+          for s in BOT_TOKEN BOT_USERNAME WEBHOOK_SECRET; do
+            v="${!s}"; [ -n "$v" ] && echo "$v" | wrangler secret put $s
+          done
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          [ -n "$WEBHOOK_SECRET" ] && { sleep 5; curl -s "$URL/setup?key=$WEBHOOK_SECRET" | head -c 2000; echo; }
+          echo "### Сервер Saya: $URL" >> $GITHUB_STEP_SUMMARY
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          BOT_USERNAME: ${{ secrets.BOT_USERNAME }}
+          WEBHOOK_SECRET: ${{ secrets.WEBHOOK_SECRET }}

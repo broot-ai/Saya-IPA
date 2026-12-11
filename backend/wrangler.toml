@@ -1,0 +1,20 @@
+# Сервер Saya — копия сервера OXION. Деплой: .github/workflows/deploy-backend.yml или вставить worker.js в редактор Cloudflare.
+name = "saya"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "saya"
+database_id = "b8805f7e-b1e6-4538-909f-c2feaaac0dc5"
+
+[ai]
+binding = "AI"
+
+[triggers]
+crons = ["*/2 * * * *"]
+
+[vars]
+APP_NAME = "Saya"
+ADMIN_IDS = "6254951831"
+# Секреты: BOT_TOKEN, WEBHOOK_SECRET, BOT_USERNAME (имя бота без @)

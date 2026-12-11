@@ -233,14 +233,14 @@ struct MyCardSheet: View {
     @Environment(\.openURL) private var openURL
 
     @AppStorage("oxion_qr_theme") private var themeId = 0
-    @AppStorage("oxion_qr_emoji") private var emoji = "💪"
+    @AppStorage("oxion_qr_emoji") private var emoji = "✨"
     @State private var tab: CardTab
     @State private var panel: Panel?
     @State private var gate: PassGateItem?
     @State private var nfcScan = false
 
     init(start: CardTab? = nil) {
-        _tab = State(initialValue: start ?? CardTab.initial())
+        _tab = State(initialValue: start == .pass ? .card : (start ?? .card))
     }
     @State private var cardIn = false
     @State private var toast: String?
@@ -249,12 +249,12 @@ struct MyCardSheet: View {
 
     enum Panel { case colors, emoji }
 
-    static let emojis = ["💪", "🔥", "🏋️", "⚡", "🏃", "🥇", "🏆", "❤️", "😎", "😄", "🤩", "🚀",
-                         "⭐", "🎯", "🥊", "🧘", "🚴", "⚽", "🏀", "🍏", "🥑", "💧", "🌿", "🦾",
+    static let emojis = ["✨", "💙", "🔥", "⚡", "❤️", "😎", "😄", "🤩", "🚀", "🌊", "🫧", "🦋",
+                         "⭐", "🎯", "🎧", "📸", "🎨", "☕️", "🍀", "🍏", "🌸", "💧", "🌿", "🪐",
                          "👑", "💎", "🌈", "☀️", "🌙", "🍀", "🎉", "🫶"]
 
     private var theme: QRTheme { QRTheme.all.first { $0.id == themeId } ?? QRTheme.all[0] }
-    private var isTrainer: Bool { model.me?.mode == "trainer" || model.me?.role == "trainer" }
+    private var isTrainer: Bool { false }
     private var handle: String {
         let n = model.me?.displayName ?? "Saya"
         return n.uppercased()
@@ -291,13 +291,6 @@ struct MyCardSheet: View {
                         .scaleEffect(cardIn ? 1 : 0.82)
                         .opacity(cardIn ? 1 : 0)
                         .rotation3DEffect(.degrees(cardIn ? 0 : 12), axis: (x: 1, y: 0, z: 0))
-                    Picker("", selection: $tab.animation(.snappy)) {
-                        Text("Визитка").tag(CardTab.card)
-                        Text("Пропуск").tag(CardTab.pass)
-                        if isTrainer { Text("Пригласить").tag(CardTab.invite) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: isTrainer ? 330 : 260)
                     Text(tab == .invite ? "Клиент наведёт камеру — и сразу подключится к вам"
                          : tab == .pass ? "Покажите QR на входе в клуб — он меняется каждые 30 с"
                          : "Наведите камеру — откроется профиль в Saya")

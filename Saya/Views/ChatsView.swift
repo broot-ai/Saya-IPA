@@ -1885,7 +1885,7 @@ struct AIChatRow: View {
                     Spacer()
                     Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary).rotationEffect(.degrees(45))
                 }
-                Text(last.isEmpty ? "Тренер и помощник: тренировки, статистика, тренеры, разделы" : last.replacingOccurrences(of: "**", with: ""))
+                Text(last.isEmpty ? "Ваш помощник: ответит на вопросы и подскажет по приложению" : last.replacingOccurrences(of: "**", with: ""))
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
             }
         }
