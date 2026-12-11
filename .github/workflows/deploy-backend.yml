@@ -34,7 +34,7 @@ jobs:
             ID=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' d1.log | head -1)
           fi
           echo "База D1: $ID"
-          sed -i "s/REPLACE_WITH_D1_ID/$ID/" wrangler.toml
+          sed -i "s/database_id = .*/database_id = \"$ID\"/" wrangler.toml
           wrangler deploy 2>&1 | tee deploy.log
           URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
           if [ -n "${{ secrets.TG_BOT_TOKEN }}" ]; then

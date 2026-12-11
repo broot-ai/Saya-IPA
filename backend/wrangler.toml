@@ -7,7 +7,7 @@ compatibility_date = "2025-09-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "saya"
-database_id = "REPLACE_WITH_D1_ID"
+database_id = "b8805f7e-b1e6-4538-909f-c2feaaac0dc5"
 
 # Фото хранятся прямо в D1 (до ~1,8 МБ на фото). Если создать бакет R2 «saya-media»
 # и раскомментировать строки ниже — фото пойдут в R2 без ограничения размера.
