@@ -252,7 +252,6 @@ struct ComposerView: View {
                                     Button("\(t.icon ?? "") \(t.name)") { topic = t.key }
                                 }
                             } label: { Label("Тема", systemImage: "number") }
-                            Button { choosingWorkout = true } label: { Label("Прикрепить тренировку", systemImage: "dumbbell") }
                         }
                     } label: { Image(systemName: "ellipsis").accessibilityLabel("Ещё") }
                 }
@@ -569,7 +568,7 @@ struct ComposerView: View {
 
     private func send() async {
         guard canSend else {
-            OxAlert.show(icon: "square.and.pencil", title: "Ветка пустая", message: "Напишите текст, добавьте фото, опрос или тренировку.")
+            OxAlert.show(icon: "square.and.pencil", title: "Ветка пустая", message: "Напишите текст, добавьте фото или опрос.")
             return
         }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)

@@ -25,7 +25,7 @@ struct LoginView: View {
                 FlameMark(size: 96)
                 Text("Saya")
                     .font(.system(size: 44, weight: .bold, design: .rounded))
-                Text("Тренеры, тренировки и прогресс\nв одном приложении")
+                Text("Чаты, каналы и истории\nс близкими людьми")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                 Spacer()

@@ -154,7 +154,7 @@ struct WallPreset: Identifiable, Equatable {
         .init(id: "sunrise", colors: [0xFEC496, 0xDD6CB9, 0x962FBF, 0x4F5BD5]),
         .init(id: "mint", colors: [0x85D685, 0x67A3F2, 0x8FE1D6, 0xDCEB92]),
         .init(id: "peach", colors: [0xFFC3B2, 0xE2C0FF, 0xFFE7B2, 0xF8D9E0]),
-        .init(id: "lime", colors: [0xD6FF5C, 0x6FCF3A, 0xF2FFB0, 0x9BE07A]),
+        .init(id: "lime", colors: [0x7FB2FF, 0x3D6BE8, 0xC9DEFF, 0x8E7BFF]),
         .init(id: "sky", colors: [0x9FD8FF, 0x5A8CFF, 0xCDEBFF, 0x8E7CFF]),
     ]
 }

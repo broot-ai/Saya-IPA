@@ -71,7 +71,7 @@ struct NotificationSettingsView: View {
         List {
             Section {
                 OxSettingsHeader(icon: "bell.badge.fill", tint: Color(hex: 0xFF5A4E), title: "Уведомления",
-                                 text: "Выберите, о чём сообщать: личные сообщения, группы, каналы и тренировки. Без перехода в настройки iPhone.")
+                                 text: "Выберите, о чём сообщать: личные сообщения, группы, каналы и истории. Без перехода в настройки iPhone.")
                     .oxHeaderRow()
             }
             if status != .authorized && status != .provisional && status != .ephemeral {
@@ -118,7 +118,7 @@ struct NotificationSettingsView: View {
                     }
                     .disabled(!all)
                 }
-                NavigationLink {
+                if false { NavigationLink {
                     WorkoutNotifView()
                 } label: {
                     HStack(spacing: 14) {
@@ -129,7 +129,7 @@ struct NotificationSettingsView: View {
                             Text("Напоминания, отдых, рекорды").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                }
+                } }
             }
 
             Section("Уведомления в приложении") {

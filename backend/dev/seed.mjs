@@ -90,5 +90,9 @@ export async function seed(env, call) {
   await story('dana', 'sea.jpg', 'Анталия 🌊');
   await story('alina', 'mint.jpg');
   await story('ruslan', 'city.jpg');
+  // номера из стандартных контактов симулятора (Kate Bell, Daniel Higgins, John Appleseed) — чтобы «Контакты» нашли людей
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_phones (phone TEXT PRIMARY KEY, user_id INTEGER UNIQUE, verified_at INTEGER)').run();
+  for (const [ph, id] of [['+5555648583', 1001], ['+5554787672', 1002], ['+8885555512', 1003]])
+    await env.DB.prepare('INSERT OR REPLACE INTO user_phones (phone, user_id, verified_at) VALUES (?, ?, ?)').bind(ph, id, Date.now()).run();
   return { users: Object.keys(U).length, errors: log.slice(0, 12) };
 }

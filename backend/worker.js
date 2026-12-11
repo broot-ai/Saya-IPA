@@ -53,16 +53,16 @@ const EX_TYPES = [
 ];
 // темы ленты
 const FEED_TOPICS = [
-  { key: 'progress', name: 'Прогресс', icon: '📈' },
-  { key: 'strength', name: 'Силовые', icon: '🏋️' },
-  { key: 'cardio', name: 'Бег и кардио', icon: '🏃' },
-  { key: 'food', name: 'Питание', icon: '🥗' },
-  { key: 'lose', name: 'Похудение', icon: '🔥' },
-  { key: 'gain', name: 'Набор массы', icon: '💪' },
-  { key: 'ask', name: 'Вопрос тренеру', icon: '❓' },
-  { key: 'home', name: 'Дома', icon: '🏠' },
+  { key: 'life', name: 'Жизнь', icon: '✨' },
+  { key: 'photo', name: 'Фото', icon: '📸' },
+  { key: 'travel', name: 'Путешествия', icon: '✈️' },
+  { key: 'food', name: 'Еда', icon: '🍜' },
+  { key: 'music', name: 'Музыка', icon: '🎧' },
+  { key: 'humor', name: 'Юмор', icon: '😂' },
+  { key: 'ask', name: 'Вопрос', icon: '❓' },
+  { key: 'news', name: 'Новости', icon: '📰' },
   { key: 'motivation', name: 'Мотивация', icon: '⚡' },
-  { key: 'partner', name: 'Ищу напарника', icon: '🤝' }
+  { key: 'friends', name: 'Ищу друзей', icon: '🤝' }
 ];
 const PRICE_MIN = 300;
 const PRICE_MAX = 50000;
@@ -1474,6 +1474,9 @@ async function api(req, env, ctx, url) {
   }
 
   const me = await getAuthUser(req, env);
+
+  // ===== Saya: функции, которых не было в скопированном сервере OXION =====
+  { const r = await sayaExt(req, env, url, path, m, me); if (r) return r; }
 
   // ----- удаление аккаунта (требование App Store): личные данные стираются, переписка у собеседников остаётся -----
   if (path === '/me' && m === 'DELETE') {
@@ -4069,6 +4072,15 @@ export default {
       if (/^\/n\/[0-9a-f]{16}\.[0-9a-f]{16}\/?$/.test(url.pathname)) return nfcPage(env, url);
       if (url.pathname === '/pro' || url.pathname === '/pro/') return proMiniApp(env);
       let pu;
+      if ((pu = url.pathname.match(/^\/(post|profile|invite)\/([A-Za-z0-9]{11})\/?$/)) && req.method === 'GET') {
+        await ensureSchema(env); await sayaExtEnsure(env);
+        const row = await env.DB.prepare('SELECT * FROM saya_links WHERE code=? AND kind=?').bind(pu[2], pu[1]).first();
+        if (row && row.k === url.searchParams.get('k') && row.kind !== 'post') {
+          const u = await env.DB.prepare('SELECT username FROM users WHERE id=?').bind(row.ref_id).first();
+          if (u && u.username) return Response.redirect(url.origin + '/@' + u.username, 302);
+        }
+        return Response.redirect(url.origin + '/', 302);
+      }
       if ((pu = url.pathname.match(/^\/(?:@|u\/)([A-Za-z0-9_]{1,32})\/?$/))) { await ensureSchema(env); return await profileLinkPage(env, url, pu[1]); }
       if ((pu = url.pathname.match(/^\/t\/(\d{1,12})\/?$/))) { await ensureSchema(env); return await postLinkPage(env, url, +pu[1]); }
       if ((pu = url.pathname.match(/^\/(g|r)\/([A-Za-z0-9]{3,16})\/?$/))) { await ensureSchema(env); return await clubLinkPage(env, url, pu[1], pu[2]); }
@@ -8174,6 +8186,93 @@ async function storeAlertPush(env, o) {
 const F_MAX = 500, F_PHOTOS = 6, F_CHAIN = 10, F_EDIT_MS = 15 * 60000, F_PAGE = 20;
 const F_TOPIC_KEYS = FEED_TOPICS.map(t => t.key);
 const F_REPORT = { spam: 'Спам или реклама', abuse: 'Оскорбления', danger: 'Опасные советы (препараты, голодание)', adult: 'Неприличный контент', fake: 'Обман или мошенничество', other: 'Другое' };
+// ===================== Saya: контакты, ссылки, монеты, объявления =====================
+let sayaExtReady = false;
+async function sayaExtEnsure(env) {
+  if (sayaExtReady) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS saya_links (code TEXT PRIMARY KEY, kind TEXT NOT NULL, ref_id INTEGER, k TEXT NOT NULL, user_id INTEGER, created_at INTEGER)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS saya_links_ref ON saya_links(kind, ref_id)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS saya_coins (user_id INTEGER PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS saya_coin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, delta INTEGER, reason TEXT, at INTEGER)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS saya_prefs (user_id INTEGER PRIMARY KEY, phone_find INTEGER NOT NULL DEFAULT 1)'),
+  ]);
+  sayaExtReady = true;
+}
+const sayaCode = (n) => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; const b = new Uint8Array(n); crypto.getRandomValues(b); return [...b].map(x => a[x % a.length]).join(''); };
+function sayaPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '8') d = '7' + d.slice(1);
+  if (d.length === 10 && d[0] === '9') d = '7' + d;
+  return d.length >= 10 && d.length <= 15 ? d : null;
+}
+async function sayaExt(req, env, url, path, m, me) {
+  const J2 = (x, st = 200) => new Response(JSON.stringify(x), { status: st, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  if (path === '/app/notice' && m === 'GET') return J2({ notice: null });
+  if (!['/contacts/sync', '/share/link', '/share/resolve', '/coins', '/settings/phone-find'].includes(path) && !path.startsWith('/usernames/resolve/') && !path.startsWith('/collectibles/')) return null;
+  await sayaExtEnsure(env);
+  // кто из контактов телефона уже в Saya: приходят только отпечатки номеров (SHA-256)
+  if (path === '/contacts/sync' && m === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const want = new Set((Array.isArray(b.hashes) ? b.hashes : []).slice(0, 3000).map(String));
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_phones (phone TEXT PRIMARY KEY, user_id INTEGER UNIQUE, verified_at INTEGER)').run();
+    const rows = (await env.DB.prepare(`SELECT u.id, u.name, u.first_name, u.username, u.photo_url, u.last_seen, ph.phone FROM user_phones ph JOIN users u ON u.id=ph.user_id
+      LEFT JOIN saya_prefs p ON p.user_id=u.id WHERE u.banned=0 AND u.id<>? AND COALESCE(p.phone_find,1)=1`).bind(me.id).all()).results;
+    const items = [];
+    for (const u of rows) {
+      const d = sayaPhone(u.phone); if (!d) continue;
+      const h = await sha256(d);
+      if (want.has(h)) items.push({ id: u.id, name: u.name || u.first_name || 'Пользователь', username: u.username || null, photo: u.photo_url || null, last_seen: u.last_seen || null, hash: h });
+    }
+    return J2({ items });
+  }
+  if (path === '/settings/phone-find') {
+    if (m === 'POST') {
+      const b = await req.json().catch(() => ({}));
+      await env.DB.prepare('INSERT INTO saya_prefs (user_id, phone_find) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET phone_find=excluded.phone_find').bind(me.id, b.enabled ? 1 : 0).run();
+      return J2({ enabled: !!b.enabled });
+    }
+    const r = await env.DB.prepare('SELECT phone_find FROM saya_prefs WHERE user_id=?').bind(me.id).first();
+    return J2({ enabled: r ? !!r.phone_find : true });
+  }
+  // длинные неугадываемые ссылки «Поделиться» (визитка, пост, приглашение)
+  if (path === '/share/link' && m === 'GET') {
+    const kind = String(url.searchParams.get('kind') || 'profile');
+    if (!['post', 'profile', 'trainer', 'club', 'invite', 'summary', 'note'].includes(kind)) return J2({ error: 'Неизвестная ссылка' }, 400);
+    const refId = kind === 'invite' ? me.id : (Number(url.searchParams.get('id')) || me.id);
+    let row = await env.DB.prepare('SELECT code, k FROM saya_links WHERE kind=? AND ref_id=?').bind(kind, refId).first();
+    if (!row) {
+      row = { code: sayaCode(11), k: sayaCode(16) };
+      await env.DB.prepare('INSERT INTO saya_links (code, kind, ref_id, k, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(row.code, kind, refId, row.k, me.id, Date.now()).run();
+    }
+    return J2({ url: `${url.origin}/${kind}/${row.code}/?k=${row.k}` });
+  }
+  if (path === '/share/resolve' && m === 'GET') {
+    let u; try { u = new URL(String(url.searchParams.get('u') || '')); } catch { return J2({ error: 'Такой ссылки нет' }, 404); }
+    const parts = u.pathname.split('/').filter(Boolean);
+    const row = parts.length >= 2 ? await env.DB.prepare('SELECT * FROM saya_links WHERE code=? AND kind=?').bind(parts[1], parts[0]).first() : null;
+    if (!row || row.k !== u.searchParams.get('k')) return J2({ error: 'Такой ссылки нет' }, 404);
+    const route = row.kind === 'post' ? `post/${row.ref_id}` : `user/${row.ref_id}`;
+    return J2({ route });
+  }
+  if (path.startsWith('/usernames/resolve/') && m === 'GET') {
+    const name = decodeURIComponent(path.slice('/usernames/resolve/'.length)).replace(/^@/, '').toLowerCase();
+    let r = null;
+    try { r = await env.DB.prepare('SELECT user_id AS id FROM ox_usernames WHERE lc=? AND active=1').bind(name).first(); } catch {}
+    if (!r) r = await env.DB.prepare('SELECT id FROM users WHERE lower(username)=? AND banned=0').bind(name).first();
+    if (!r) return J2({ error: 'Пользователь не найден' }, 404);
+    return J2({ id: r.id });
+  }
+  if (path === '/coins' && m === 'GET') {
+    const b = await env.DB.prepare('SELECT balance FROM saya_coins WHERE user_id=?').bind(me.id).first();
+    const items = (await env.DB.prepare('SELECT delta, reason, at FROM saya_coin_log WHERE user_id=? ORDER BY id DESC LIMIT 100').bind(me.id).all()).results;
+    return J2({ balance: b ? b.balance : 0, held: 0, items });
+  }
+  // коллекционных имён пока нет — приложение открывает обычный профиль
+  if (path.startsWith('/collectibles/')) return J2({ error: 'Это не коллекционное имя' }, 404);
+  return null;
+}
+
 const uName = (u) => (u && (u.name || u.first_name)) || 'Пользователь';
 const qs = (n) => Array.from({ length: n }, () => '?').join(',');
 // D1 разрешает не больше 100 параметров в запросе — режем списки

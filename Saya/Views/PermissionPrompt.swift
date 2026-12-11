@@ -205,17 +205,17 @@ extension PermKind {
     func promptText(denied: Bool) -> (title: String, message: String) {
         let what: String
         switch self {
-        case .notifications: what = "присылать сообщения от тренера, напоминания о тренировках и сигнал «отдых окончен»"
-        case .location: what = "определить ваш город и показать тренеров рядом"
+        case .notifications: what = "присылать сообщения, звонки и ответы на ваши истории"
+        case .location: what = "определить ваш город и показать людей рядом"
         case .contacts: what = "найти ваших знакомых, чтобы пригласить их в Saya. Контакты остаются на телефоне"
-        case .photos: what = "сохранять карточки прогресса и итогов тренировки в «Фото»"
+        case .photos: what = "сохранять фото и видео из чатов в «Фото»"
         case .camera: what = "считать повторы по камере, снимать фото прогресса и звонить по видео"
         case .microphone: what = "записывать голосовые, кружки и звонить"
         case .faceID: what = "закрывать ваши фото прогресса"
         case .localNetwork: what = "находить Apple TV и тренажёры в вашей сети Wi‑Fi"
         case .backgroundRefresh: what = "обновлять виджеты и счётчик сообщений, пока Saya закрыт"
         case .cellular: what = "работать без Wi‑Fi"
-        case .liveActivities: what = "показывать тренировку и синхронизацию в Dynamic Island и на экране блокировки"
+        case .liveActivities: what = "показывать звонки и загрузки в Dynamic Island и на экране блокировки"
         }
         let t = denied ? "Включите «\(title)»" : title
         let m = denied

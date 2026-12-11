@@ -446,7 +446,7 @@ struct AICoachView: View {
     /// Готовый запрос, который отправится сразу при открытии (например, из выбора мышц на фигуре)
     var initial: String? = nil
 
-    private let hints = ["Составь тренировку на сегодня", "Как накачать грудь дома?", "Сколько белка мне нужно?", "Разбери мою неделю"]
+    private let hints = ["Придумай подпись к фото", "Помоги ответить другу", "Переведи на английский", "Идея для поста в канал"]
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -456,7 +456,7 @@ struct AICoachView: View {
                         AIAvatar(size: 92, active: sending || typingId != nil)
                             .padding(.bottom, 6)
                         Text("Saya AI").font(.title2.bold())
-                        Text("Твой тренер и помощник по приложению: составит тренировку, разберёт статистику, подберёт тренера и откроет нужный раздел")
+                        Text("Твой помощник в Saya: ответит на вопрос, поможет с текстом, переведёт и откроет нужный раздел")
                             .font(.subheadline).foregroundStyle(Color.oxHint).multilineTextAlignment(.center)
                         Label(local.useLocal ? "Думает на iPhone · без интернета" : "Думает на сервере Saya",
                               systemImage: local.useLocal ? "iphone.gen3" : "cloud.fill")
@@ -541,7 +541,7 @@ struct AICoachView: View {
             VStack(spacing: 4) {
                 if let left { Text("Осталось вопросов сегодня: \(left)").font(.caption2).foregroundStyle(Color.oxHint) }
                 HStack(spacing: 8) {
-                    TextField(enabled || local.useLocal ? "Спросите тренера…" : "ИИ-тренер пока не подключён", text: $text, axis: .vertical)
+                    TextField(enabled || local.useLocal ? "Спросите ИИ…" : "ИИ пока не подключён", text: $text, axis: .vertical)
                         .lineLimit(1...5)
                         .padding(.horizontal, 16).padding(.vertical, 11)
                         .glassEffect(.regular, in: .rect(cornerRadius: 22))
@@ -602,7 +602,7 @@ struct AICoachView: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         if !enabled && !local.useLocal {
-            OxAlert.show(icon: "sparkles", title: "ИИ-тренер на сервере выключен", message: "Включите режим «ИИ на iPhone» — он работает прямо на устройстве и ничего не отправляет на сервер.")
+            OxAlert.show(icon: "sparkles", title: "ИИ на сервере выключен", message: "Включите режим «ИИ на iPhone» — он работает прямо на устройстве и ничего не отправляет на сервер.")
             return
         }
         text = ""

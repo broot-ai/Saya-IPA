@@ -15,6 +15,8 @@ enum SayaDemo {
 
     static func login() async {
         guard let id = value("-devLogin").flatMap(Int.init) else { return }
+        // демо-скриншоты: пояснения о разрешениях уже показаны
+        for k in ["sensitive", "camera", "location", "notifications"] { UserDefaults.standard.set(true, forKey: "intro.seen." + k) }
         if screen == "login" { API.token = nil; return }
         struct R: Decodable { let token: String }
         for _ in 0..<3 {

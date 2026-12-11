@@ -84,11 +84,11 @@ enum PermKind: String, CaseIterable, Identifiable {
     }
     var purpose: String {
         switch self {
-        case .liveActivities: return "Тренировка и синхронизация в Dynamic Island и на экране блокировки"
-        case .notifications: return "Баннеры, звуки и наклейка с числом непрочитанных: сообщения, отдых окончен, план тренировок"
-        case .location: return "Определить ваш город для каталога тренеров и ленты «Мой город»"
+        case .liveActivities: return "Звонки и загрузки в Dynamic Island и на экране блокировки"
+        case .notifications: return "Баннеры, звуки и наклейка с числом непрочитанных: сообщения, звонки, истории"
+        case .location: return "Люди рядом и лента «Мой город»"
         case .contacts: return "Пригласить друзей из контактов в Saya. Контакты не загружаются на сервер"
-        case .photos: return "Сохранять карточки прогресса и итогов тренировки в «Фото»"
+        case .photos: return "Сохранять фото и видео из чатов в «Фото»"
         case .camera: return "Подсчёт повторов (Vision), фото прогресса, видеозвонки"
         case .microphone: return "Голосовые сообщения, кружки и звонки"
         case .faceID: return "Закрыть фото прогресса тела"
@@ -453,7 +453,7 @@ struct ContactsInviteView: View {
                     }
                 }
                 Section {
-                    ShareLink(item: URL(string: link)!, message: Text("Тренируюсь в Saya — присоединяйся!")) {
+                    ShareLink(item: URL(string: link)!, message: Text("Я в Saya — пиши мне там!")) {
                         Label("Поделиться ссылкой", systemImage: "square.and.arrow.up")
                     }
                 }
@@ -504,7 +504,7 @@ struct ContactsInviteView: View {
     }
 
     private func sms(_ phone: String) {
-        let body = "Привет! Тренируюсь в Saya — присоединяйся: \(link)"
+        let body = "Привет! Я теперь в Saya — пиши мне там: \(link)"
         let digits = phone.filter { $0.isNumber || $0 == "+" }
         var c = URLComponents()
         c.scheme = "sms"

@@ -84,9 +84,9 @@ enum OxIntro: String, CaseIterable {
     var lead: String {
         switch self {
         case .sensitive: "Saya размывает фото, которые могут быть откровенными, прежде чем вы их увидите — в чатах и в ленте."
-        case .camera: "Наведите камеру на QR-код тренера, зала или друга — Saya сразу откроет нужную страницу."
-        case .location: "Покажем залы, площадки и магазины спортпитания рядом с вами."
-        case .notifications: "Сообщения от тренера, напоминания о тренировках и ответы в ленте — вовремя."
+        case .camera: "Наведите камеру на QR-код друга или канала — Saya сразу откроет нужную страницу."
+        case .location: "Покажем людей рядом, которые тоже включили эту функцию."
+        case .notifications: "Сообщения, звонки, истории и ответы в ленте — вовремя."
         }
     }
     var details: String {
@@ -101,8 +101,8 @@ enum OxIntro: String, CaseIterable {
         switch self {
         case .sensitive: [("eye.slash.fill", "Размытие до просмотра"), ("iphone", "Анализ только на устройстве"), ("hand.raised.fill", "Вы решаете, что открыть")]
         case .camera: [("bolt.fill", "Мгновенное распознавание"), ("photo.on.rectangle", "Можно выбрать QR из фото"), ("flashlight.on.fill", "Фонарик в темноте")]
-        case .location: [("dumbbell.fill", "Залы и площадки"), ("bag.fill", "Магазины, подтверждённые Saya"), ("lock.fill", "Позиция не сохраняется")]
-        case .notifications: [("message.fill", "Сообщения и группы"), ("alarm.fill", "Напоминания о тренировках"), ("slider.horizontal.3", "Гибкая настройка")]
+        case .location: [("person.2.fill", "Люди рядом"), ("hand.wave.fill", "Знакомства по соседству"), ("lock.fill", "Позиция не сохраняется")]
+        case .notifications: [("message.fill", "Сообщения и группы"), ("sparkles", "Истории друзей"), ("slider.horizontal.3", "Гибкая настройка")]
         }
     }
 

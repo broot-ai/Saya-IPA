@@ -163,7 +163,7 @@ struct ProfileView: View {
                     VStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
                         Text("Ничего не нашлось по «\(query)»").font(.headline)
-                        Text("Попробуйте другое слово: «видео», «тренер», «вес», «пульс», «тема»…")
+                        Text("Попробуйте другое слово: «видео», «тема», «канал», «QR», «уведомления»…")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 24)
@@ -358,10 +358,6 @@ struct EditProfileSheet: View {
                         Text(city.isEmpty ? "не указан" : city)
                     }
                 }
-                Section("Цель") {
-                    Stepper("\(weekGoal) \(RU.plural(weekGoal, "тренировка", "тренировки", "тренировок")) в неделю",
-                            value: $weekGoal, in: 1...7)
-                }
                 if let errorText {
                     Text(errorText).foregroundStyle(.red)
                 }
@@ -473,9 +469,8 @@ struct AppSettingsHubView: View {
 
             Section {
                 link("Будильники", "alarm.fill", Color(hex: 0xF0A030)) { AlarmSettingsView() }
-                link("Музыка для тренировки", "music.note", Color(hex: 0xFF3B5C)) { WorkoutMusicView() }
                 link("Не отвлекаться", "hourglass", Color(hex: 0x8E7CFF)) { ScreenTimeLockView() }
-            } header: { Text("Тренировки") }
+            } header: { Text("Время") }
 
             Section {
                 link("Saya OS — экосистема Apple", "sparkles.rectangle.stack.fill", Color.lime) { EcosystemView() }

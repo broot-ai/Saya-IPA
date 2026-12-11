@@ -389,12 +389,8 @@ struct StoryWidgetsSheet: View {
             ScrollView {
                 if let d = data {
                     VStack(alignment: .leading, spacing: 18) {
-                        if d.trainer != nil {
-                            section("Для тренера", [.book, .trainerCard], d)
-                        }
-                        section("Мои результаты", [.weekRing, .weekDays, .lastWorkout, .record, .streak, .total, .weight, .activity], d)
                         section("Ссылки", [.profile], d)
-                        Text("Нажмите на виджет в истории, чтобы сменить стиль: без фона, стекло или лайм. «Повторить тренировку», «Записаться» и «Профиль» в истории нажимаются.")
+                        Text("Нажмите на виджет в истории, чтобы сменить стиль: без фона, стекло или лайм. «Профиль» в истории нажимается.")
                             .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
                     }
                     .padding(16)
