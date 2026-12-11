@@ -146,7 +146,7 @@ struct WallPreset: Identifiable, Equatable {
     }
 
     static let all: [WallPreset] = [
-        .init(id: "oxion", colors: [0x1E3A0C, 0x4C7A14, 0x0D2414, 0x2E5B1F], dark: true),
+        .init(id: "oxion", colors: [0x0C1E4A, 0x1E4FB8, 0x0A1430, 0x3A2E8A], dark: true),
         .init(id: "night", colors: [0x0B1640, 0x1F3A8A, 0x101028, 0x4B2A7A], dark: true),
         .init(id: "ember", colors: [0x3A0D0D, 0x8A2B12, 0x1A0A0A, 0x6B3A0A], dark: true),
         .init(id: "abyss", colors: [0x06272E, 0x0F5C5C, 0x041418, 0x1B3F6B], dark: true),
@@ -165,8 +165,8 @@ enum WallPattern: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .none: "Без узора"
-        case .sport: "Спорт"
-        case .food: "Питание"
+        case .sport: "Общение"
+        case .food: "Еда"
         case .space: "Космос"
         case .nature: "Природа"
         }
@@ -174,7 +174,7 @@ enum WallPattern: String, CaseIterable, Identifiable {
     var symbols: [String] {
         switch self {
         case .none: []
-        case .sport: ["dumbbell", "figure.run", "heart", "bolt", "trophy", "stopwatch", "flame", "drop", "figure.strengthtraining.traditional", "medal", "sportscourt", "bicycle"]
+        case .sport: ["bubble.left", "paperplane", "heart", "star", "camera", "music.note", "phone", "envelope", "face.smiling", "sparkles", "gift", "moon"]
         case .food: ["fork.knife", "carrot", "leaf", "cup.and.saucer", "fish", "takeoutbag.and.cup.and.straw", "birthday.cake", "mug", "wineglass", "apple.logo"]
         case .space: ["moon.stars", "star", "sparkles", "globe.europe.africa", "sun.max", "moon", "airplane", "paperplane"]
         case .nature: ["leaf", "tree", "sun.max", "cloud", "mountain.2", "snowflake", "drop", "camera.macro", "tortoise", "hare"]
