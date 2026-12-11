@@ -1292,6 +1292,16 @@ async function api(req, env, ctx, url) {
   }
 
   // вход в PWA через бота: сайт создаёт заявку → человек подтверждает в боте → сайт получает сессию
+  // вход для разработки и скриншотов (только при DEV_LOGIN=1, на боевом сервере выключено)
+  if (path === '/dev/login' && m === 'POST' && env.DEV_LOGIN === '1') {
+    const b = await body(req);
+    const id = Number(b.id);
+    await upsertTgUser(env, { id, first_name: b.name || 'Тест', username: b.username || null });
+    if (b.name) await env.DB.prepare('UPDATE users SET name=? WHERE id=?').bind(b.name, id).run();
+    const session = randHex(32);
+    await env.DB.prepare('INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)').bind(session, id, now()).run();
+    return J({ status: 'ok', token: session });
+  }
   if (path === '/login/start' && m === 'POST') {
     if (!env.BOT_USERNAME) fail(500, 'Не задана переменная BOT_USERNAME');
     const token = randHex(16);

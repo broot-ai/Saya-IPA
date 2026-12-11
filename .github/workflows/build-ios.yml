@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ${{ vars.MAC_RUNNER || 'macos-15-intel' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -26,8 +26,8 @@ jobs:
       - name: Xcode 26+
         run: |
           ls -d /Applications/Xcode*.app || true
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | head -1 || true)
-          [ -z "$XC" ] && XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_(2[6-9]|[3-9][0-9])' | sort -V | head -1 || true)
+          XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_(2[6-9]|[3-9][0-9])' | grep -vi beta | sort -V | tail -1 || true)
+          [ -z "$XC" ] && XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_(2[6-9]|[3-9][0-9])' | sort -V | tail -1 || true)
           [ -z "$XC" ] && XC=/Applications/Xcode.app
           echo "Использую $XC"; sudo xcode-select -s "$XC"; xcodebuild -version
           xcodebuild -showsdks | grep -q iphoneos || xcodebuild -downloadPlatform iOS
